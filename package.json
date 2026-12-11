@@ -1,0 +1,39 @@
+{
+  "name": "macsound",
+  "version": "1.0.0",
+  "description": "Per-app volume mixer for macOS. A speaker in the notch, and a slider for every app that is playing.",
+  "bin": {
+    "macsound": "./npm/macsound.js"
+  },
+  "files": [
+    "npm",
+    "README.md",
+    "LICENSE"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "author": "Tufail Ahmed Sheikh <59045955+TufaylAhmed@users.noreply.github.com>",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TufaylAhmed/MacSound.git"
+  },
+  "homepage": "https://github.com/TufaylAhmed/MacSound#readme",
+  "bugs": {
+    "url": "https://github.com/TufaylAhmed/MacSound/issues"
+  },
+  "keywords": [
+    "macos",
+    "audio",
+    "volume",
+    "mixer",
+    "macsound"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}
