@@ -8,11 +8,14 @@ macOS does not ship this. There is no system setting for per-app volume. MacSoun
 
 Download [MacSound 1.0.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` to the Applications folder. This build is for Apple silicon and macOS 14.4 or later.
 
-Or install it with npm:
+Or install the command from GitHub Packages, then run it:
 
 ```sh
-npx macsound
+npm install -g @tufaylahmed/macsound --registry https://npm.pkg.github.com
+macsound
 ```
+
+That registry is npm. Installing from it needs a GitHub personal access token with `read:packages`. The zip above does not.
 
 ## Run it from source
 
