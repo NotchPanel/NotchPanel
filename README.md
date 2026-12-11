@@ -1,56 +1,177 @@
-# MacSound
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="MacSound icon: a white speaker on a black rounded square">
+</p>
 
-MacSound is a native macOS menu that lists every app currently playing audio and gives each one its own volume slider and mute button. The Mac’s own volume stays the master. A small speaker sits in the notch (on a Mac without a notch, it sits in the menu bar instead).
+<h1 align="center">MacSound</h1>
 
-macOS does not ship this. There is no system setting for per-app volume. MacSound uses the public Core Audio process-tap API (macOS 14.4 and later): when you leave an app at 100%, it plays normally; when you turn it down or mute it, MacSound takes that app’s audio, applies the level, and plays it back. Quit or crash MacSound and the app is heard at full volume again.
+<p align="center">
+  Per-app volume for macOS. A speaker in the notch, and a slider for every app that is playing.
+</p>
+
+macOS has a single output volume. It does not let you turn Chrome down and leave Music alone. MacSound adds that mixer without a driver or a kernel extension.
+
+Leave an app at 100% and it plays as usual. Turn it down or mute it, and MacSound takes that app’s audio, applies the level, and plays it back. Quit MacSound, or let it crash, and every app is heard at full volume again. The Mac’s own volume stays the master.
+
+Requires macOS 14.4 or later. The published build is for Apple silicon.
 
 ## Install
 
-Download [MacSound 1.0.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` to the Applications folder. This build is for Apple silicon and macOS 14.4 or later.
+Download [MacSound 1.0.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` into the Applications folder.
 
-Or install the command from GitHub Packages, then run it:
+Or install the command from GitHub Packages, then run it. That registry is npm. A GitHub token with `read:packages` is required. The zip is not.
 
 ```sh
 npm install -g @tufaylahmed/macsound --registry https://npm.pkg.github.com
 macsound
 ```
 
-That registry is npm. Installing from it needs a GitHub personal access token with `read:packages`. The zip above does not.
+## Using it
 
-## Run it from source
+The speaker hangs from the notch, tucked under the camera so only the icon shows. On a display without a notch it sits in the menu bar instead.
 
-Requirements: macOS 14.4 or later, and the Xcode command line tools.
+- Click the speaker to open the mixer. Click outside, or press Escape, to close it.
+- The top slider is the Mac’s output volume.
+- Each row is one app. Drag to lower it, or click the speaker on that row to mute it.
+- Double-click an app’s percentage to put it back to 100%.
+- Right-click the notch speaker for Open at Login and Quit.
+
+The first time you move an app’s slider, macOS asks for **System Audio Recording**. Allow MacSound. Nothing is recorded or sent anywhere. The audio stays on this Mac and is only used to set that app’s level.
+
+If the prompt does not appear, open **System Settings → Privacy & Security → Screen & System Audio Recording** and turn MacSound on under **System Audio Recording Only**.
+
+This build is signed ad hoc. Each rebuild looks like a new app to macOS until it is signed with a Developer ID certificate, so the permission prompt comes back after a rebuild.
+
+## Architecture
+
+MacSound is one Swift package and one menu-bar agent (`LSUIElement`). There is no helper process and no audio plugin. `AppDelegate` starts `AppController`, which owns the windows, and `MixerEngine`, which owns the app list and the taps.
+
+```mermaid
+flowchart TB
+  subgraph ui [Interface]
+    ear[Notch speaker]
+    mixer[Glass mixer]
+    status[Menu bar item]
+  end
+
+  engine[MixerEngine]
+  catalog[ProcessCatalog]
+  tap[AppTap]
+  speakers[Mac speakers]
+
+  ear --> engine
+  mixer --> engine
+  status --> engine
+  engine --> catalog
+  engine --> tap
+  catalog --> core[Core Audio process list]
+  tap --> speakers
+```
+
+### How a slider changes one app
+
+macOS will not set another app’s volume. The public process-tap API (macOS 14.2, used here from 14.4) can listen to one process. MacSound uses that as a gain stage.
+
+1. `ProcessCatalog` asks Core Audio for every process object (`kAudioHardwarePropertyProcessObjectList`) and groups them into the app you opened.
+2. While an app stays at 100% and unmuted, MacSound does not touch it.
+3. When you lower it or mute it, `AppTap` creates a private `CATapDescription` for that app’s process IDs, with `muteBehavior` set to `mutedWhenTapped`. The system stops playing that app on the speakers while the tap is being read.
+4. The tap is attached to a private aggregate device whose main device is the current output. Drift compensation stays on. An IO callback copies the tap’s 32-bit float samples to the output and ramps the gain toward the slider so the level does not click.
+5. At 100% again, the tap and the aggregate are destroyed. The app plays normally. If MacSound quits mid-tap, Core Audio tears the tap down with it, so the app is not left silent.
+
+The callback does not allocate, lock, or log. Sliders ignore the value SwiftUI writes when a row appears. A level is applied only while the mouse button is down, or from the mute button.
+
+Saved levels live in UserDefaults under the bundle id `app.macsound.MacSound`, keyed by the app’s bundle identifier. A row at 100% and unmuted is deleted from that store.
+
+### Finding the app that is playing
+
+One app is often several processes. Chrome helpers, Safari’s WebKit GPU process, and similar tools should not each get a slider.
+
+- A process whose executable lives inside an `.app` is grouped under the outermost app bundle.
+- WebKit and GPU helpers are often reparented to `launchd` and live under `/System`. For those, MacSound calls `responsibility_get_pid_responsible_for_pid` and adopts the result only when that process is a regular app. Safari stays Safari, not `com.apple.WebKit.GPU`.
+- A standalone tool, such as a command-line player, stays its own row.
+- `coreaudiod` and MacSound itself are never listed.
+
+The catalog refreshes about once a second. A row lingers briefly after audio stops so the slider does not vanish between tracks.
+
+### The notch and the mixer
+
+Two borderless panels sit above the menu bar, on every Space.
+
+| Piece | Role |
+| --- | --- |
+| `NotchEarChrome` | Draws the black bar that continues the notch to the right. The top-right corner bulges outward into the bezel. The bottom-right corner is a small inward round. The left edge stays square, under the camera. |
+| `NotchEarView` | The speaker button. Dim until you hover or open the mixer. |
+| `IslandView` | The open mixer. Liquid Glass (`glassEffect`) on macOS 26, with a system slider, one row per app, and a footer for login and quit. |
+| `NotchLocator` | Reads the display’s auxiliary areas. No notch means a normal status item. |
+
+The glass panel’s right edge lines up with the straight part of the bar, not the small flare at the top. Escape, a click outside, or the speaker again closes it.
+
+### Icons
+
+The app icon is a white speaker on a black rounded square. `Scripts/make-icon.swift` draws it, and `Scripts/build-app.sh` turns that drawing into `AppIcon.icns`.
+
+<p align="center">
+  <img src="docs/icon.png" width="96" alt="MacSound app icon">
+</p>
+
+The notch and the rows use SF Symbols, in white and monochrome:
+
+| Symbol | Where |
+| --- | --- |
+| `speaker.wave.2.fill` | Notch, when nothing is ducked. Also the Mac volume button and an app row at full volume. |
+| `speaker.wave.1.fill` | Notch, when at least one app is lowered or muted. |
+| `speaker.slash.fill` | Notch when the Mac is muted. Also a muted app row. |
+| `waveform` | Empty mixer, and a row whose app has no icon on disk. |
+
+Each playing app shows its own icon, read from the app bundle. The notch speaker is drawn small and quiet (about half opacity) so it reads as part of the hardware, and brightens on hover.
+
+## Project layout
+
+```
+Sources/MacSound/
+  AppDelegate.swift          menu-bar agent, Quit menu
+  LaunchAtLogin.swift        SMAppService
+  LicenseCenter.swift        later store check; this copy is unlocked
+  Audio/AudioObjects.swift   Core Audio property reads and the output device
+  Audio/ProcessCatalog.swift process list and app grouping
+  Audio/AppTap.swift         one tap and one private aggregate per ducked app
+  Audio/MixerEngine.swift    app list, saved levels, system volume
+  UI/AppController.swift     notch placement, panels, click-outside
+  UI/IslandView.swift        glass mixer and the notch speaker
+Scripts/build-app.sh         release build, icon, ad-hoc signature
+Scripts/make-icon.swift      the speaker icon
+bin/macsound.js              npm installer for the GitHub release
+```
+
+## Build
+
+Xcode command line tools are enough. `xcodebuild` is not required.
 
 ```sh
 ./Scripts/build-app.sh
 open dist/MacSound.app
 ```
 
-The speaker pill hangs from the center of the notch. Click it to open the mixer. Click outside, or press Escape, to close it. Right-click the pill to quit.
+The script builds the release binary, quits a running MacSound so the binary can be replaced, writes `dist/MacSound.app`, and signs it ad hoc.
 
-The first time you move an app’s slider, macOS asks for **System Audio Recording**. Allow MacSound. Nothing is recorded or sent anywhere; the audio stays on this Mac and is only used to set that app’s level.
+`swift run` works for a quick check. Pass `--dump-audio` to print the catalog instead of opening the mixer.
 
-If the prompt does not appear, open **System Settings → Privacy & Security → Screen & System Audio Recording** and turn MacSound on under **System Audio Recording Only**.
+## Privacy
 
-This build is signed ad hoc, because this Mac has no Developer ID certificate yet. Each rebuild looks like a new app to macOS, so it will ask for that permission again until you sign with a stable certificate.
+The only purpose string is `NSAudioCaptureUsageDescription`. MacSound reads process audio in order to change its level. It does not write a file, open a network connection, or send the audio anywhere.
 
 ## Selling it
 
-MacSound is an ordinary app bundle. It does not install a driver or a kernel extension, so you can sell it as a download.
+The app is an ordinary bundle, so it can be sold as a download.
 
 1. Join the Apple Developer Program and create a **Developer ID Application** certificate.
 2. Sign `dist/MacSound.app` with that certificate and notarize it with `notarytool`.
 3. Ship a disk image or zip, or sell it through Paddle or Lemon Squeezy.
-4. Before you charge money, check a license inside `LicenseCenter.isUnlocked`. That function is the only gate. This copy always returns unlocked so you can use the app while you build.
+4. Before charging money, check a license inside `LicenseCenter.isUnlocked`. That function is the only gate. This copy always returns unlocked.
 
-A direct sale (outside the Mac App Store) is the usual path for audio utilities. The App Store can work too, because the tap API is public and the only privacy string required is `NSAudioCaptureUsageDescription`, but review is stricter and updates are slower.
+A direct sale is the usual path for an audio utility. The Mac App Store can work too: the tap API is public, and the only privacy string is the one above. Review is stricter and updates are slower.
 
-Put the sold copy in `/Applications` if you want **Open at login** to stick. macOS ties that setting to the app’s location.
+Put the sold copy in `/Applications` if Open at Login should stick. macOS ties that setting to the app’s location.
 
-## What the mixer does
+## License
 
-- Lists apps that are playing, and keeps a row for a few seconds after they stop so the slider does not vanish between tracks.
-- Groups helper processes (Chrome, Safari, and the like) under the app you actually opened.
-- Remembers each app’s level by bundle identifier.
-- Master slider at the top is the Mac’s output volume.
-- Double-click an app’s percentage to put it back to 100%.
+Copyright © 2026 Tufail Ahmed Sheikh. All rights reserved. See [LICENSE](LICENSE).
