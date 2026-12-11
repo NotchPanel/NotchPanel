@@ -22,6 +22,7 @@ final class IslandPanel: NSPanel {
         isMovable = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isReleasedWhenClosed = false
+        appearance = NSAppearance(named: .darkAqua)
     }
 }
 
@@ -38,15 +39,20 @@ final class ClearHostingView<Content: View>: NSHostingView<Content> {
     }
 }
 
-/// Draws the black notch continuation. The corner stays clear so the menu bar shows through.
+/// Draws the black notch. The shape follows the view bounds, so it grows with the window.
 @available(macOS 14.2, *)
 final class NotchEarChrome: NSView {
+    /// True when the top edge sits on the bezel. False for the menu-bar status item.
+    var flushTop = true {
+        didSet { needsDisplay = true; needsLayout = true }
+    }
+
     override var isOpaque: Bool { false }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.clear(bounds)
-        context.addPath(NotchMetrics.earCGPath(in: bounds, yDown: false))
+        context.addPath(NotchMetrics.earCGPath(in: bounds, yDown: false, flushTop: flushTop))
         context.setFillColor(NSColor.black.cgColor)
         context.fillPath()
     }
@@ -57,13 +63,13 @@ final class NotchEarChrome: NSView {
         guard let layer else { return }
         let mask = (layer.mask as? CAShapeLayer) ?? CAShapeLayer()
         mask.frame = bounds
-        mask.path = NotchMetrics.earCGPath(in: bounds, yDown: layer.isGeometryFlipped)
+        mask.path = NotchMetrics.earCGPath(in: bounds, yDown: layer.isGeometryFlipped, flushTop: flushTop)
         layer.mask = mask
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        guard NotchMetrics.earCGPath(in: bounds, yDown: false).contains(local) else { return nil }
+        guard NotchMetrics.earCGPath(in: bounds, yDown: false, flushTop: flushTop).contains(local) else { return nil }
         return super.hitTest(point)
     }
 }
@@ -72,40 +78,37 @@ final class NotchEarChrome: NSView {
 @MainActor
 final class AppController: NSObject {
     private let engine = MixerEngine()
-    private let earPanel = IslandPanel()
-    private let mixerPanel = IslandPanel()
+    private let islandPanel = IslandPanel()
+    private let shapeView = NotchEarChrome(frame: .zero)
     private var statusItem: NSStatusItem?
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var cancellable: Any?
     private var lastExpanded = false
-    private var appliedEar: NSRect = .zero
-    private var appliedMixer: NSRect = .zero
-    private var mixerClosing = false
+    private var appliedFrame: NSRect = .zero
+    private var frameTimer: Timer?
+    private var animatingFrom: NSRect = .zero
+    private var animatingTo: NSRect = .zero
+    private var animatingStart: CFTimeInterval = 0
+    private var animatingDuration: CFTimeInterval = 0.48
 
     func start() {
-        let earHost = ClearHostingView(rootView: NotchEarView(engine: engine))
-        earHost.sizingOptions = []
-        earHost.safeAreaRegions = []
-        clearBackground(earHost)
-        let chrome = NotchEarChrome(frame: .zero)
-        chrome.wantsLayer = true
-        chrome.layer?.isOpaque = false
-        chrome.layer?.backgroundColor = NSColor.clear.cgColor
-        chrome.autoresizingMask = [.width, .height]
-        chrome.addSubview(earHost)
-        earPanel.contentView = chrome
-        earPanel.hasShadow = false
-
-        let mixerHost = NSHostingView(rootView: IslandView(engine: engine))
-        mixerHost.sizingOptions = []
-        mixerHost.safeAreaRegions = []
-        clearBackground(mixerHost)
-        mixerPanel.contentView = mixerHost
+        let host = ClearHostingView(rootView: NotchRootView(engine: engine))
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        host.autoresizingMask = [.width, .height]
+        clearBackground(host)
+        shapeView.wantsLayer = true
+        shapeView.layer?.isOpaque = false
+        shapeView.layer?.backgroundColor = NSColor.clear.cgColor
+        shapeView.autoresizingMask = [.width, .height]
+        shapeView.addSubview(host)
+        islandPanel.contentView = shapeView
+        islandPanel.hasShadow = false
 
         let engine = self.engine
         cancellable = engine.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.layout(animated: engine.isExpanded != self?.lastExpanded) }
+            DispatchQueue.main.async { self?.layout(animated: true) }
         }
 
         NotificationCenter.default.addObserver(
@@ -123,7 +126,9 @@ final class AppController: NSObject {
 
         engine.start()
         layout(animated: false)
-        earPanel.orderFrontRegardless()
+        if NotchLocator.notch() != nil {
+            islandPanel.orderFrontRegardless()
+        }
     }
 
     private func clearBackground(_ host: NSView) {
@@ -133,6 +138,7 @@ final class AppController: NSObject {
     }
 
     func stop() {
+        frameTimer?.invalidate()
         engine.stop()
         removeMonitors()
     }
@@ -158,114 +164,110 @@ final class AppController: NSObject {
 
         let expanded = engine.isExpanded
         let expansionChanged = expanded != lastExpanded
-        placeEar(notch)
-        placeMixer(notch: notch, expanded: expanded, animated: animated && expansionChanged)
+        if !expanded { IslandChrome.shared.infoOpen = false }
+        placeIsland(notch, animated: animated && (expansionChanged || engine.isExpanded))
 
         if expanded {
             installMonitors()
+            if expansionChanged { islandPanel.makeKey() }
         } else {
             removeMonitors()
         }
         lastExpanded = expanded
     }
 
-    /// Black continuation of the notch, tucked under the housing and reaching to the right.
-    private func placeEar(_ notch: NotchLocator.Notch?) {
+    /// One black window. Collapsed it is the ear. Open, it grows down from the same top edge.
+    private func placeIsland(_ notch: NotchLocator.Notch?, animated: Bool) {
         guard let notch else {
-            earPanel.orderOut(nil)
+            shapeView.flushTop = false
+            guard engine.isExpanded else {
+                frameTimer?.invalidate()
+                islandPanel.orderOut(nil)
+                appliedFrame = .zero
+                return
+            }
+            let reveal = !islandPanel.isVisible
+            move(to: statusFrame(width: NotchMetrics.expandedWidth, height: contentHeight()), animated: animated)
+            if reveal { islandPanel.orderFrontRegardless() }
             return
         }
-        let width = NotchMetrics.collapsedWidth
+
+        shapeView.flushTop = true
+        let reveal = !islandPanel.isVisible
+        move(to: islandFrame(notch), animated: animated)
+        if reveal { islandPanel.orderFrontRegardless() }
+    }
+
+    /// Collapsed, the window already spans the hardware notch plus the ear, so opening
+    /// grows both ends outward from the island instead of stretching the speaker side.
+    private func islandFrame(_ notch: NotchLocator.Notch) -> NSRect {
+        let screen = notch.screen.frame
+        let collapsed = collapsedFrame(notch)
+        guard engine.isExpanded else { return collapsed }
+
+        let width = NotchMetrics.expandedWidth + NotchMetrics.islandTopRadius * 2
+        let height = min(contentHeight(), screen.height - 16)
+        var expandedX = notch.rect.midX - width / 2
+        expandedX = min(max(expandedX, screen.minX + 6), screen.maxX - width - 6)
+        return NSRect(x: expandedX, y: notch.rect.maxY - height, width: width, height: height)
+    }
+
+    private func collapsedFrame(_ notch: NotchLocator.Notch) -> NSRect {
         let height = notch.rect.height
-        var x = notch.rect.maxX - NotchMetrics.earTuck
-        let minX = notch.screen.frame.minX
-        let maxX = notch.screen.frame.maxX - width
-        x = min(max(x, minX), maxX)
-        let frame = NSRect(x: x, y: notch.rect.minY, width: width, height: height)
-        let reveal = !earPanel.isVisible || frame != appliedEar
-        if frame != appliedEar {
-            earPanel.setFrame(frame, display: true)
-            appliedEar = frame
-        }
-        earPanel.contentView?.needsDisplay = true
-        if reveal {
-            earPanel.orderFrontRegardless()
-        }
+        let right = notch.rect.maxX - NotchMetrics.earTuck + NotchMetrics.collapsedWidth
+        let x = max(notch.rect.minX - NotchMetrics.notchTopRadius, notch.screen.frame.minX)
+        let width = min(right, notch.screen.frame.maxX) - x
+        return NSRect(x: x, y: notch.rect.maxY - height, width: width, height: height)
     }
 
-    private func placeMixer(notch: NotchLocator.Notch?, expanded: Bool, animated: Bool) {
-        guard expanded else {
-            guard mixerPanel.isVisible, !mixerClosing else { return }
-            mixerClosing = true
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.14
-                mixerPanel.animator().alphaValue = 0
-            } completionHandler: { [weak self] in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.mixerClosing = false
-                    guard !self.engine.isExpanded else {
-                        self.mixerPanel.alphaValue = 1
-                        return
-                    }
-                    self.mixerPanel.orderOut(nil)
-                    self.mixerPanel.alphaValue = 1
-                }
-            }
-            return
-        }
-        mixerClosing = false
-
-        let frame = mixerFrame(notch: notch)
-        mixerPanel.hasShadow = true
-        let opening = !mixerPanel.isVisible
-        if opening {
-            var start = frame
-            start.size.height = 14
-            start.origin.y = frame.maxY - 14
-            mixerPanel.alphaValue = 1
-            mixerPanel.setFrame(start, display: false)
-            mixerPanel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = animated ? 0.22 : 0
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                mixerPanel.animator().setFrame(frame, display: true)
-            }
-            appliedMixer = frame
-            mixerPanel.makeKey()
-            earPanel.orderFrontRegardless()
-            return
-        }
-
-        if frame != appliedMixer {
-            if animated {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.18
-                    context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                    mixerPanel.animator().setFrame(frame, display: true)
-                }
-            } else {
-                mixerPanel.setFrame(frame, display: true)
-            }
-            appliedMixer = frame
-        }
-    }
-
-    private func mixerFrame(notch: NotchLocator.Notch?) -> NSRect {
-        let width = NotchMetrics.expandedWidth
-        let height = NotchMetrics.expandedHeight(
+    private func contentHeight() -> CGFloat {
+        NotchMetrics.expandedHeight(
             appCount: engine.apps.count,
             showsWarning: engine.captureWarning != nil,
             showsNotice: engine.notice != nil
         )
-        if let notch {
-            let earRight = notch.rect.maxX - NotchMetrics.earTuck + NotchMetrics.bodyWidth
-            var x = earRight - width
-            x = min(max(x, notch.screen.frame.minX + 8), notch.screen.frame.maxX - width - 8)
-            return NSRect(x: x, y: notch.rect.minY - height, width: width, height: height)
-        }
+    }
 
-        return statusFrame(width: width, height: height)
+    private func move(to frame: NSRect, animated: Bool) {
+        guard frame != appliedFrame || !islandPanel.isVisible else { return }
+        let from = islandPanel.isVisible && appliedFrame != .zero ? islandPanel.frame : frame
+        appliedFrame = frame
+        guard animated, from != frame, from.width > 1, from.height > 1 else {
+            frameTimer?.invalidate()
+            islandPanel.setFrame(frame, display: true)
+            shapeView.needsDisplay = true
+            return
+        }
+        animatingFrom = from
+        animatingTo = frame
+        animatingStart = CACurrentMediaTime()
+        animatingDuration = abs(frame.height - from.height) > NotchMetrics.lip ? 0.48 : 0.28
+        frameTimer?.invalidate()
+        let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                self?.stepFrame(timer)
+            }
+        }
+        frameTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func stepFrame(_ timer: Timer) {
+        let raw = min(1, (CACurrentMediaTime() - animatingStart) / animatingDuration)
+        let t = raw * raw * (3 - 2 * raw)
+        islandPanel.setFrame(Self.lerp(animatingFrom, animatingTo, t), display: true)
+        shapeView.needsLayout = true
+        shapeView.needsDisplay = true
+        if raw >= 1 {
+            timer.invalidate()
+            if frameTimer === timer { frameTimer = nil }
+            islandPanel.setFrame(animatingTo, display: true)
+        }
+    }
+
+    private static func lerp(_ a: NSRect, _ b: NSRect, _ t: Double) -> NSRect {
+        let mix = { (u: CGFloat, v: CGFloat) in u + (v - u) * t }
+        return NSRect(x: mix(a.origin.x, b.origin.x), y: mix(a.origin.y, b.origin.y), width: mix(a.width, b.width), height: mix(a.height, b.height))
     }
 
     private func statusFrame(width: CGFloat, height: CGFloat) -> NSRect {
@@ -303,6 +305,10 @@ final class AppController: NSObject {
             localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
                 guard let self else { return event }
                 if event.type == .keyDown, event.keyCode == 53 {
+                    if IslandChrome.shared.infoOpen {
+                        IslandChrome.shared.infoOpen = false
+                        return nil
+                    }
                     self.engine.isExpanded = false
                     self.layout(animated: true)
                     return nil
@@ -329,8 +335,10 @@ final class AppController: NSObject {
     private func collapseIfOutside() {
         guard engine.isExpanded else { return }
         let mouse = NSEvent.mouseLocation
-        if earPanel.isVisible, earPanel.frame.contains(mouse) { return }
-        if mixerPanel.frame.contains(mouse) { return }
+        if islandPanel.isVisible, islandPanel.frame.contains(mouse) { return }
+        // The help menu is its own window. A click inside it is not outside the mixer.
+        if NSApp.windows.contains(where: { $0.isVisible && $0.frame.contains(mouse) }) { return }
+        IslandChrome.shared.infoOpen = false
         engine.isExpanded = false
         layout(animated: true)
     }

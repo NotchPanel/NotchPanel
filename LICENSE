@@ -41,4 +41,13 @@ Sheikh is not liable for any claim or damage arising from its use.
 This license ends if you break it. When it ends, stop using MacSound and
 delete the copies you have.
 
+6. License keys
+
+The first launch starts a 30-day trial on that Mac. The trial is stored on
+the Mac and nothing is sent during it.
+
+If you enter a license key after a Polar organization id is set, MacSound
+sends that key and this Mac’s name to Polar to record the device. The seller
+can see that activation. Audio is not sent. No API token is included in the app.
+
 All rights not granted here stay with Tufail Ahmed Sheikh.

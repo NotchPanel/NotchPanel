@@ -8,7 +8,7 @@ const os = require("os");
 const path = require("path");
 
 // Official app release. A package patch does not ship a new zip.
-const version = "1.0.0";
+const version = "1.1.0";
 const asset = `MacSound-${version}.zip`;
 const releaseURL = `https://github.com/TufaylAhmed/MacSound/releases/download/v${version}/${asset}`;
 

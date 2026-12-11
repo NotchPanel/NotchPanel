@@ -64,7 +64,7 @@ Requires macOS 14.4 or later. The published build is for Apple silicon.
 
 ## <img src="docs/icons/apple-mark.svg" width="26" valign="middle" alt=""> Install
 
-Download [MacSound 1.0.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` into the Applications folder.
+Download [MacSound 1.1.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` into the Applications folder.
 
 Or install it with Homebrew. The first time, Homebrew asks you to trust the tap.
 
@@ -184,7 +184,7 @@ Each playing app shows its own icon, read from the app bundle. The notch speaker
 Sources/MacSound/
   AppDelegate.swift          menu-bar agent, Quit menu
   LaunchAtLogin.swift        SMAppService
-  LicenseCenter.swift        later store check; this copy is unlocked
+  LicenseCenter.swift        Polar key check; this copy is unlocked
   Audio/AudioObjects.swift   Core Audio property reads and the output device
   Audio/ProcessCatalog.swift process list and app grouping
   Audio/AppTap.swift         one tap and one private aggregate per ducked app
@@ -211,7 +211,7 @@ The script builds the release binary, quits a running MacSound so the binary can
 
 ## Privacy
 
-The only purpose string is `NSAudioCaptureUsageDescription`. MacSound reads process audio in order to change its level. It does not write a file, open a network connection, or send the audio anywhere.
+The only purpose string is `NSAudioCaptureUsageDescription`. MacSound reads process audio in order to change its level. It does not write a file or send the audio anywhere. After a Polar organization id is set, entering a license key sends that key and the Mac’s name to Polar. Until that id is set, the app does not contact the store.
 
 ## Selling it
 
@@ -219,8 +219,9 @@ The app is an ordinary bundle, so it can be sold as a download.
 
 1. Join the Apple Developer Program and create a **Developer ID Application** certificate.
 2. Sign `dist/MacSound.app` with that certificate and notarize it with `notarytool`.
-3. Ship a disk image or zip, or sell it through Paddle or Lemon Squeezy.
-4. Before charging money, check a license inside `LicenseCenter.isUnlocked`. That function is the only gate. This copy always returns unlocked.
+3. Ship a disk image or zip. Sell it on [Polar](https://polar.sh). Lemon Squeezy closed new signups on 16 November 2026 and stops payment processing on 31 March 2027, so a new store cannot be opened there. Polar takes the payment, issues the license key, and shows both on its dashboard. Paddle Billing can take a payment, but it does not issue license keys, so the app cannot check a Paddle purchase by itself.
+4. The CausQ Polar organization already has a MacSound product at $29 with a license-key benefit, limited to 3 Macs. `LicenseCenter` has that organization id and benefit id. The checkout link is in `site/checkout.json`. Polar will not open the payment page until the CausQ organization finishes its details and payout account.
+5. The first launch starts a 30-day trial on that Mac. Nothing is sent. After 30 days the mixer stops changing an app’s volume until a key for this organization is active. Activating a key sends the key and the Mac’s name to Polar, and the device shows on the benefit’s License Keys tab. The buyer gets the key from Polar’s customer portal after paying. While `organizationID` is empty, a key cannot be checked.
 
 A direct sale is the usual path for an audio utility. The Mac App Store can work too: the tap API is public, and the only privacy string is the one above. Review is stricter and updates are slower.
 

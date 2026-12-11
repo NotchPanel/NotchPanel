@@ -8,14 +8,21 @@ enum NotchMetrics {
     static let earVisible: CGFloat = 26
     /// Outward bulge where the bar meets the bezel. The corner sticks out, then curves back.
     static let notchTopRadius: CGFloat = 6
+    /// Open island. Both top corners bulge past the side walls, then curve back.
+    static let islandTopRadius: CGFloat = 14
     /// Outer bottom corner. A slight round, matching the hardware notch.
     static let notchBottomRadius: CGFloat = 8
     static let lip: CGFloat = 32
-    static let expandedWidth: CGFloat = 344
-    static let systemBlock: CGFloat = 88
+    /// Body width. The open frame adds the top bulges on both sides.
+    static let expandedWidth: CGFloat = 480
+    /// How far the bottom corners round once the notch has grown open.
+    static let expandedCorner: CGFloat = 32
+    /// Text and sliders stay inside the curves, with the same inset on both sides.
+    static let contentInset: CGFloat = 28
+    static let systemBlock: CGFloat = 112
     static let row: CGFloat = 72
     static let empty: CGFloat = 96
-    static let footer: CGFloat = 46
+    static let footer: CGFloat = 58
     static let warning: CGFloat = 112
     static let notice: CGFloat = 32
     static let maxList: CGFloat = 360
@@ -25,14 +32,42 @@ enum NotchMetrics {
     static var collapsedWidth: CGFloat { bodyWidth + notchTopRadius }
     static var collapsedHeight: CGFloat { lip }
 
-    /// Black bar. The left edge stays square under the camera.
-    /// The top-right corner bulges outward into the bezel, then curves back to the side.
-    /// The bottom-right corner is a slight inward round.
-    static func earCGPath(in rect: CGRect, yDown: Bool) -> CGPath {
-        let top = min(notchTopRadius, rect.width / 2, rect.height / 3)
-        let bottom = min(notchBottomRadius, rect.width / 2, rect.height / 2)
-        let wall = rect.maxX - top
+    /// Black island. The top edge sits on the bezel and both top corners bulge outward
+    /// past the side walls, then curve back. Collapsed, that bulge is the small ear.
+    /// `flushTop` is false when the panel hangs under a menu-bar icon instead of the bezel.
+    static func earCGPath(in rect: CGRect, yDown: Bool, flushTop: Bool = true) -> CGPath {
         let path = CGMutablePath()
+        if !flushTop {
+            let radius = min(expandedCorner, rect.width / 2, rect.height / 2)
+            path.addRoundedRect(in: rect, cornerWidth: radius, cornerHeight: radius)
+        } else if rect.height <= lip + 1 {
+            islandShelfPath(in: rect, path: path, top: notchTopRadius, bottom: notchBottomRadius)
+        } else {
+            let grow = min(1, max(0, (rect.height - lip) / 80))
+            let top = min(
+                notchTopRadius + (islandTopRadius - notchTopRadius) * grow,
+                rect.width / 2,
+                rect.height / 2
+            )
+            let bottom = min(
+                notchBottomRadius + (expandedCorner - notchBottomRadius) * grow,
+                rect.width / 2,
+                rect.height / 2
+            )
+            islandShelfPath(in: rect, path: path, top: top, bottom: bottom)
+        }
+        guard yDown else { return path }
+        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: rect.minY + rect.maxY)
+        return path.copy(using: &flip) ?? path
+    }
+
+    /// Widest at the bezel. Each top corner sticks out past its side wall, then curves back.
+    /// Bottom corners round inward on those walls.
+    private static func islandShelfPath(in rect: CGRect, path: CGMutablePath, top: CGFloat, bottom: CGFloat) {
+        let top = min(max(0, top), rect.width / 2, rect.height / 2)
+        let bottom = min(max(0, bottom), max(0, rect.width / 2 - top), max(0, rect.height - top))
+        let leftWall = rect.minX + top
+        let rightWall = rect.maxX - top
         path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
         path.addArc(
@@ -42,42 +77,101 @@ enum NotchMetrics {
             endAngle: .pi,
             clockwise: false
         )
-        path.addLine(to: CGPoint(x: wall, y: rect.minY + bottom))
+        path.addLine(to: CGPoint(x: rightWall, y: rect.minY + bottom))
         path.addArc(
-            tangent1End: CGPoint(x: wall, y: rect.minY),
-            tangent2End: CGPoint(x: wall - bottom, y: rect.minY),
+            tangent1End: CGPoint(x: rightWall, y: rect.minY),
+            tangent2End: CGPoint(x: rightWall - bottom, y: rect.minY),
             radius: bottom
         )
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: leftWall + bottom, y: rect.minY))
+        path.addArc(
+            tangent1End: CGPoint(x: leftWall, y: rect.minY),
+            tangent2End: CGPoint(x: leftWall, y: rect.minY + bottom),
+            radius: bottom
+        )
+        path.addLine(to: CGPoint(x: leftWall, y: rect.maxY - top))
+        path.addArc(
+            center: CGPoint(x: rect.minX, y: rect.maxY - top),
+            radius: top,
+            startAngle: 0,
+            endAngle: .pi / 2,
+            clockwise: false
+        )
         path.closeSubpath()
-        guard yDown else { return path }
-        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: rect.minY + rect.maxY)
-        return path.copy(using: &flip) ?? path
     }
 
     static func expandedHeight(appCount: Int, showsWarning: Bool, showsNotice: Bool) -> CGFloat {
         let list = appCount == 0 ? empty : min(CGFloat(appCount) * row, maxList)
-        return systemBlock + (showsWarning ? warning : 0) + list + footer + (showsNotice ? notice : 0)
+        return lip + systemBlock + (showsWarning ? warning : 0) + list + footer + (showsNotice ? notice : 0)
     }
 }
 
-/// Extends the hardware notch to the right. The top corner bulges outward at the bezel.
-/// The bottom corner is a slight round.
-private struct NotchEarShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path(NotchMetrics.earCGPath(in: rect, yDown: true))
+/// The help menu sits outside the notch window, so the click-outside monitor can see it.
+@MainActor
+final class IslandChrome: ObservableObject {
+    static let shared = IslandChrome()
+    @Published var infoOpen = false
+}
+
+@available(macOS 14.2, *)
+struct NotchRootView: View {
+    @ObservedObject var engine: MixerEngine
+    @State private var reveal = false
+    @State private var holdContent = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            NotchEarView(engine: engine)
+                .frame(height: NotchMetrics.lip)
+            if engine.isExpanded || holdContent {
+                IslandView(engine: engine)
+                    .opacity(reveal ? 1 : 0)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color.clear)
+        .preferredColorScheme(.dark)
+        .onAppear { syncReveal(engine.isExpanded, animate: false) }
+        .onChange(of: engine.isExpanded) { _, open in
+            syncReveal(open, animate: true)
+        }
+    }
+
+    /// Controls fade in after the notch has started growing, and fade out as it shrinks.
+    private func syncReveal(_ open: Bool, animate: Bool) {
+        if open {
+            holdContent = true
+            if animate {
+                withAnimation(.easeOut(duration: 0.26).delay(0.1)) { reveal = true }
+            } else {
+                reveal = true
+            }
+        } else if animate {
+            withAnimation(.easeOut(duration: 0.1)) { reveal = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                if !engine.isExpanded { holdContent = false }
+            }
+        } else {
+            reveal = false
+            holdContent = false
+        }
     }
 }
 
 @available(macOS 14.2, *)
 struct IslandView: View {
     @ObservedObject var engine: MixerEngine
+    @ObservedObject private var chrome = IslandChrome.shared
+    @ObservedObject private var licenses = LicenseCenter.shared
     @State private var loginArmed = false
+    @State private var licenseEntry = ""
+    @State private var licenseBusy = false
+    @FocusState private var keyFieldFocused: Bool
 
     var body: some View {
         mixer
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .islandSurface()
     }
 
     private var mixer: some View {
@@ -97,6 +191,7 @@ struct IslandView: View {
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .scrollContentBackground(.hidden)
                 .frame(maxHeight: .infinity)
             }
             footer
@@ -105,7 +200,7 @@ struct IslandView: View {
     }
 
     private var systemBlock: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("MacSound")
                     .font(.system(size: 15, weight: .semibold))
@@ -115,35 +210,54 @@ struct IslandView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            HStack(spacing: 8) {
-                Button(action: engine.toggleSystemMute) {
-                    Image(systemName: engine.systemMuted || engine.systemVolume <= 0.001 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .frame(width: 22, height: 22)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(engine.systemMuted ? "Unmute Mac" : "Mute Mac")
-                Slider(
-                    value: Binding(
-                        get: { Double(engine.systemVolume) },
-                        set: { engine.setSystemVolume(Float($0)) }
-                    ),
-                    in: 0...1,
-                    onEditingChanged: { engine.setSystemSliderEditing($0) }
-                )
-                .controlSize(.small)
-                Text(percent(engine.systemMuted ? 0 : engine.systemVolume))
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Same columns as an app row: icon, name, percent, mute, then a full-width slider.
+            HStack(alignment: .center, spacing: 10) {
+                Image(systemName: engine.systemMuted || engine.systemVolume <= 0.001 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 36, alignment: .trailing)
+                    .frame(width: 28, height: 28)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text("System")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(percent(engine.systemMuted ? 0 : engine.systemVolume))
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 48, alignment: .trailing)
+                        Button(action: engine.toggleSystemMute) {
+                            Image(systemName: engine.systemMuted || engine.systemVolume <= 0.001 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.primary)
+                                .frame(width: 22, height: 18)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(engine.systemMuted ? "Unmute Mac" : "Mute Mac")
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { Double(engine.systemVolume) },
+                            set: { engine.setSystemVolume(Float($0)) }
+                        ),
+                        in: 0...1,
+                        onEditingChanged: { engine.setSystemSliderEditing($0) }
+                    )
+                    .controlSize(.small)
+                    .opacity(engine.systemMuted ? 0.45 : 1)
+                    Color.clear.frame(height: 3)
+                }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, NotchMetrics.contentInset)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: NotchMetrics.systemBlock, alignment: .top)
     }
 
@@ -161,7 +275,7 @@ struct IslandView: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.horizontal, 12)
+        .padding(.horizontal, NotchMetrics.contentInset)
         .padding(.bottom, 8)
         .frame(height: NotchMetrics.warning, alignment: .top)
     }
@@ -181,7 +295,7 @@ struct IslandView: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, NotchMetrics.contentInset)
     }
 
     private var footer: some View {
@@ -193,7 +307,16 @@ struct IslandView: View {
                     isOn: Binding(
                         get: { engine.launchesAtLogin },
                         set: { enabled in
-                            guard loginArmed else { return }
+                            // SwiftUI writes this binding when the notch opens. Only a click on the switch may change it.
+                            guard loginArmed, enabled != engine.launchesAtLogin else { return }
+                            guard let event = NSApp.currentEvent,
+                                  event.type == .leftMouseUp || event.type == .leftMouseDown,
+                                  let window = event.window else { return }
+                            // The collapsed ear is only as tall as the menu bar, so a click there must not count.
+                            guard window.frame.height > NotchMetrics.lip + 48 else { return }
+                            let mouse = NSEvent.mouseLocation
+                            let footer = NSRect(x: window.frame.minX, y: window.frame.minY, width: window.frame.width, height: 52)
+                            guard footer.contains(mouse) else { return }
                             engine.setLaunchAtLogin(enabled)
                         }
                     )
@@ -203,29 +326,146 @@ struct IslandView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .onAppear {
-                    DispatchQueue.main.async { loginArmed = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { loginArmed = true }
                 }
-                Spacer()
+                Spacer(minLength: 8)
+                Text(licenses.statusLine)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                Button {
+                    chrome.infoOpen.toggle()
+                } label: {
+                    Image(systemName: chrome.infoOpen ? "questionmark.circle.fill" : "questionmark.circle")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Help, license, and activation")
+                .accessibilityLabel("Help, license, and activation")
+                .popover(isPresented: $chrome.infoOpen, arrowEdge: .bottom) {
+                    infoMenu
+                }
                 Button("Quit") { NSApp.terminate(nil) }
                     .buttonStyle(.plain)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, NotchMetrics.contentInset)
+            .onChange(of: engine.isExpanded) { _, expanded in
+                if !expanded { chrome.infoOpen = false }
+            }
             if let notice = engine.notice {
                 Text(notice)
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, NotchMetrics.contentInset)
             }
         }
-        .padding(.bottom, 10)
+        .padding(.bottom, 22)
         .frame(
             height: NotchMetrics.footer + (engine.notice == nil ? 0 : NotchMetrics.notice),
             alignment: .top
         )
+    }
+
+    private var infoMenu: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            infoBlock(title: "How it works") {
+                Text("Drag a slider to set an app’s volume. Double-click the percentage to restore 100%. At full volume, MacSound steps aside and the app plays as usual.")
+                Text("macOS asks for System Audio Recording once. Audio stays on this Mac.")
+            }
+            infoBlock(title: "License") {
+                Text(licenses.note)
+                Text("One purchase covers up to three Macs.")
+                Button("Get a license") {
+                    NSWorkspace.shared.open(URL(string: "https://tufaylahmed.com/macsound/#buy")!)
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.primary)
+            }
+            infoBlock(title: "Activation") {
+                activationControls
+            }
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+        .padding(16)
+        .frame(width: 280, alignment: .leading)
+        .task { await licenses.refresh() }
+    }
+
+    private func infoBlock(title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.primary)
+            content()
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var activationControls: some View {
+        if licenses.hasKey {
+            HStack(spacing: 8) {
+                Text(licenses.maskedKey)
+                    .font(.system(size: 11, weight: .medium).monospaced())
+                Spacer(minLength: 8)
+                Button("Remove") { runLicenseAction { await licenses.deactivate() } }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(licenseBusy)
+            }
+        } else {
+            HStack(spacing: 8) {
+                TextField("License key", text: $licenseEntry)
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.small)
+                    .focused($keyFieldFocused)
+                Button("Activate") {
+                    let key = licenseEntry
+                    runLicenseAction {
+                        await licenses.activate(key)
+                        if licenses.hasKey { licenseEntry = "" }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(licenseBusy || licenseEntry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .onAppear { keyFieldFocused = true }
+        }
+        if licenseMessage != nil {
+            Text(licenses.note)
+                .font(.system(size: 10))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Trial and licensed lines already appear under License. Show the note again only when it is an error.
+    private var licenseMessage: String? {
+        let note = licenses.note
+        if note.isEmpty || note == "Licensed." || note.hasPrefix("Free trial") || note.hasPrefix("Trial ended") {
+            return nil
+        }
+        return note
+    }
+
+    private func runLicenseAction(_ work: @escaping () async -> Void) {
+        guard !licenseBusy else { return }
+        licenseBusy = true
+        Task {
+            await work()
+            licenseBusy = false
+        }
     }
 
     private func percent(_ value: Float) -> String {
@@ -241,7 +481,7 @@ struct NotchEarView: View {
     var body: some View {
         Button(action: engine.toggleExpanded) {
             HStack(spacing: 0) {
-                Color.clear.frame(width: NotchMetrics.earTuck)
+                Spacer(minLength: 0)
                 Image(systemName: engine.symbolName)
                     .font(.system(size: 11, weight: .medium))
                     .symbolRenderingMode(.monochrome)
@@ -250,8 +490,9 @@ struct NotchEarView: View {
                     .padding(.trailing, 4)
                     .frame(width: NotchMetrics.earVisible)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .contentShape(NotchEarShape())
+            .padding(.trailing, engine.isExpanded ? NotchMetrics.contentInset : NotchMetrics.notchTopRadius)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -271,17 +512,6 @@ struct NotchEarView: View {
         if engine.isExpanded { return 0.92 }
         if hovering { return 0.8 }
         return 0.46
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func islandSurface() -> some View {
-        if #available(macOS 26, *) {
-            glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        } else {
-            background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        }
     }
 }
 
@@ -330,7 +560,7 @@ private struct AppRow: View {
                 meterBar
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, NotchMetrics.contentInset)
         .frame(height: NotchMetrics.row)
     }
 
