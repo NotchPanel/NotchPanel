@@ -8,13 +8,57 @@
   Per-app volume for macOS. A speaker in the notch, and a slider for every app that is playing.
 </p>
 
+<p align="center">
+  <a href="https://github.com/TufaylAhmed/MacSound/releases/latest"><img alt="macOS 14.4 or later" src="https://img.shields.io/badge/macOS-14.4+-000000?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-6-F05138?style=for-the-badge&logo=swift&logoColor=white">
+  <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-arm64-555555?style=for-the-badge&logo=apple&logoColor=white">
+  <a href="https://github.com/TufaylAhmed/MacSound/pkgs/npm/macsound"><img alt="npm package" src="https://img.shields.io/badge/npm-@tufaylahmed%2Fmacsound-CB3837?style=for-the-badge&logo=npm&logoColor=white"></a>
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center" width="88">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/icons/apple-dark.svg">
+        <img src="docs/icons/apple.svg" width="44" alt="Apple">
+      </picture>
+      <br><sub>macOS</sub>
+    </td>
+    <td align="center" width="88">
+      <img src="docs/icons/swift.svg" width="44" alt="Swift"><br><sub>Swift</sub>
+    </td>
+    <td align="center" width="88">
+      <img src="docs/icons/xcode.svg" width="44" alt="Xcode"><br><sub>Xcode</sub>
+    </td>
+    <td align="center" width="88">
+      <img src="docs/icons/speaker.svg" width="44" alt="Core Audio"><br><sub>Core Audio</sub>
+    </td>
+    <td align="center" width="88">
+      <img src="docs/icons/notch.svg" width="44" alt="Notch"><br><sub>Notch</sub>
+    </td>
+    <td align="center" width="88">
+      <img src="docs/icons/waveform.svg" width="44" alt="Per-app volume"><br><sub>Per-app</sub>
+    </td>
+    <td align="center" width="88">
+      <img src="docs/icons/npm.svg" width="44" alt="npm"><br><sub>npm</sub>
+    </td>
+    <td align="center" width="88">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/icons/github-dark.svg">
+        <img src="docs/icons/github.svg" width="44" alt="GitHub">
+      </picture>
+      <br><sub>GitHub</sub>
+    </td>
+  </tr>
+</table>
+
 macOS has a single output volume. It does not let you turn Chrome down and leave Music alone. MacSound adds that mixer without a driver or a kernel extension.
 
 Leave an app at 100% and it plays as usual. Turn it down or mute it, and MacSound takes that app’s audio, applies the level, and plays it back. Quit MacSound, or let it crash, and every app is heard at full volume again. The Mac’s own volume stays the master.
 
 Requires macOS 14.4 or later. The published build is for Apple silicon.
 
-## Install
+## <img src="docs/icons/apple-mark.svg" width="26" valign="middle" alt=""> Install
 
 Download [MacSound 1.0.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` into the Applications folder.
 
@@ -25,7 +69,7 @@ npm install -g @tufaylahmed/macsound --registry https://npm.pkg.github.com
 macsound
 ```
 
-## Using it
+## <img src="docs/icons/speaker.svg" width="26" valign="middle" alt=""> Using it
 
 The speaker hangs from the notch, tucked under the camera so only the icon shows. On a display without a notch it sits in the menu bar instead.
 
@@ -41,7 +85,7 @@ If the prompt does not appear, open **System Settings → Privacy & Security →
 
 This build is signed ad hoc. Each rebuild looks like a new app to macOS until it is signed with a Developer ID certificate, so the permission prompt comes back after a rebuild.
 
-## Architecture
+## <img src="docs/icons/swift.svg" width="26" valign="middle" alt=""> Architecture
 
 MacSound is one Swift package and one menu-bar agent (`LSUIElement`). There is no helper process and no audio plugin. `AppDelegate` starts `AppController`, which owns the windows, and `MixerEngine`, which owns the app list and the taps.
 
@@ -105,7 +149,7 @@ Two borderless panels sit above the menu bar, on every Space.
 
 The glass panel’s right edge lines up with the straight part of the bar, not the small flare at the top. Escape, a click outside, or the speaker again closes it.
 
-### Icons
+### <img src="docs/icons/waveform.svg" width="22" valign="middle" alt=""> Icons
 
 The app icon is a white speaker on a black rounded square. `Scripts/make-icon.swift` draws it, and `Scripts/build-app.sh` turns that drawing into `AppIcon.icns`.
 
@@ -142,7 +186,7 @@ Scripts/make-icon.swift      the speaker icon
 bin/macsound.js              npm installer for the GitHub release
 ```
 
-## Build
+## <img src="docs/icons/xcode.svg" width="26" valign="middle" alt=""> Build
 
 Xcode command line tools are enough. `xcodebuild` is not required.
 
@@ -172,6 +216,6 @@ A direct sale is the usual path for an audio utility. The Mac App Store can work
 
 Put the sold copy in `/Applications` if Open at Login should stick. macOS ties that setting to the app’s location.
 
-## License
+## <img src="docs/icons/github-mark.svg" width="26" valign="middle" alt=""> License
 
 Copyright © 2026 Tufail Ahmed Sheikh. All rights reserved. See [LICENSE](LICENSE).

@@ -1,0 +1,5 @@
+<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <title>Notch</title>
+  <path fill="#FF9F0A" d="M2 4h20a2 2 0 0 1 2 2v2.2c0 .9-.4 1.5-1.1 1.9A8 8 0 0 1 16.2 16H7.8a8 8 0 0 1-6.7-5.9C.5 9.7.2 9.1.2 8.2V6A2 2 0 0 1 2 4z"/>
+  <circle cx="12" cy="9.2" r="1.15" fill="#1D1D1F"/>
+</svg>
