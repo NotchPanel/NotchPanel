@@ -26,10 +26,10 @@ You may not remove the copyright notice or present MacSound as your own.
 A paid license key, if one is offered later, is a separate purchase. It does
 not grant the rights withheld above unless the sale terms say so in writing.
 
-3. The package
+3. The installers
 
-`@tufaylahmed/macsound` only installs an official build. Publishing that
-package does not make MacSound open source.
+`@tufaylahmed/macsound` and the Homebrew cask only install an official
+build. Publishing those installers does not make MacSound open source.
 
 4. No warranty
 

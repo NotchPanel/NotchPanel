@@ -13,6 +13,7 @@
   <img alt="Swift" src="https://img.shields.io/badge/Swift-6-F05138?style=for-the-badge&logo=swift&logoColor=white">
   <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-arm64-555555?style=for-the-badge&logo=apple&logoColor=white">
   <a href="https://github.com/TufaylAhmed/MacSound/pkgs/npm/macsound"><img alt="npm package" src="https://img.shields.io/badge/npm-@tufaylahmed%2Fmacsound-CB3837?style=for-the-badge&logo=npm&logoColor=white"></a>
+  <a href="https://github.com/TufaylAhmed/homebrew-macsound"><img alt="Homebrew cask" src="https://img.shields.io/badge/homebrew-cask-FBB040?style=for-the-badge&logo=homebrew&logoColor=black"></a>
 </p>
 
 <table align="center">
@@ -43,6 +44,9 @@
       <img src="docs/icons/npm.svg" width="44" alt="npm"><br><sub>npm</sub>
     </td>
     <td align="center" width="88">
+      <img src="docs/icons/homebrew.svg" width="44" alt="Homebrew"><br><sub>Homebrew</sub>
+    </td>
+    <td align="center" width="88">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/icons/github-dark.svg">
         <img src="docs/icons/github.svg" width="44" alt="GitHub">
@@ -62,7 +66,13 @@ Requires macOS 14.4 or later. The published build is for Apple silicon.
 
 Download [MacSound 1.0.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` into the Applications folder.
 
-Or install the command from GitHub Packages, then run it. That registry is npm. A GitHub token with `read:packages` is required. The zip is not.
+Or install it with Homebrew. The first time, Homebrew asks you to trust the tap.
+
+```sh
+brew install --cask tufaylahmed/macsound/macsound
+```
+
+Or install the command from GitHub Packages, then run it. That registry is npm. A GitHub token with `read:packages` is required. The zip and the Homebrew cask are not.
 
 ```sh
 npm install -g @tufaylahmed/macsound --registry https://npm.pkg.github.com
@@ -220,6 +230,6 @@ Put the sold copy in `/Applications` if Open at Login should stick. macOS ties t
 
 MacSound is proprietary software, copyright © 2026 Tufail Ahmed Sheikh. The terms are in [LICENSE](LICENSE).
 
-You may install and use the official builds. You may read the source. You may not redistribute the app or the source, and you may not ship a modified copy. The npm package is an installer for an official build. It is not an open-source grant.
+You may install and use the official builds. You may read the source. You may not redistribute the app or the source, and you may not ship a modified copy. The npm package and the Homebrew cask are installers for an official build. They are not an open-source grant.
 
 `LicenseCenter` in the app is a separate switch for a paid key, if one is sold later. It is not this copyright license.
