@@ -1,7 +1,44 @@
+MacSound Proprietary License
+
 Copyright (c) 2026 Tufail Ahmed Sheikh
 
-All rights reserved.
+MacSound is proprietary software. This license covers the app, its source,
+and the `@tufaylahmed/macsound` package. It is not an open-source license.
 
-MacSound is proprietary software. You may install and use the copies that
-Tufail Ahmed Sheikh publishes. You may not copy, modify, or redistribute
-the app or its source except with prior written permission.
+1. Grant
+
+You may download the official builds published by Tufail Ahmed Sheikh and
+install them on computers you own or manage. You may use those unmodified
+builds, including for work.
+
+You may read the source in the public repository.
+
+2. What you may not do
+
+You may not copy, modify, translate, or create derivative works of MacSound.
+
+You may not distribute, publish, sublicense, rent, or sell MacSound, its
+source, or a modified version. This includes shipping it inside another
+product.
+
+You may not remove the copyright notice or present MacSound as your own.
+
+A paid license key, if one is offered later, is a separate purchase. It does
+not grant the rights withheld above unless the sale terms say so in writing.
+
+3. The package
+
+`@tufaylahmed/macsound` only installs an official build. Publishing that
+package does not make MacSound open source.
+
+4. No warranty
+
+MacSound is provided "as is", without warranty of any kind. Tufail Ahmed
+Sheikh is not liable for any claim or damage arising from its use.
+
+5. Termination
+
+This license ends if you break it. When it ends, stop using MacSound and
+delete the copies you have.
+
+All rights not granted here stay with Tufail Ahmed Sheikh.

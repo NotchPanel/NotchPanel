@@ -218,4 +218,8 @@ Put the sold copy in `/Applications` if Open at Login should stick. macOS ties t
 
 ## <img src="docs/icons/github-mark.svg" width="26" valign="middle" alt=""> License
 
-Copyright © 2026 Tufail Ahmed Sheikh. All rights reserved. See [LICENSE](LICENSE).
+MacSound is proprietary software, copyright © 2026 Tufail Ahmed Sheikh. The terms are in [LICENSE](LICENSE).
+
+You may install and use the official builds. You may read the source. You may not redistribute the app or the source, and you may not ship a modified copy. The npm package is an installer for an official build. It is not an open-source grant.
+
+`LicenseCenter` in the app is a separate switch for a paid key, if one is sold later. It is not this copyright license.
