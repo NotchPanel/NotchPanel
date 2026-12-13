@@ -271,7 +271,7 @@ final class AppController: NSObject {
     private var statusItem: NSStatusItem?
     private var globalMonitor: Any?
     private var localMonitor: Any?
-    private var cancellable: Any?
+    private var cancellables = Set<AnyCancellable>()
     private var lastExpanded = false
     private var appliedFrame: NSRect = .zero
 
@@ -290,14 +290,69 @@ final class AppController: NSObject {
         islandPanel.hasShadow = false
 
         let engine = self.engine
-        cancellable = engine.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.layout(animated: true) }
-        }
+        engine.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.layout(animated: true) }
+            .store(in: &cancellables)
+        IslandChrome.shared.$activeModule
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.layout(animated: true) }
+            .store(in: &cancellables)
+        ClipboardStore.shared.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard IslandChrome.shared.activeModule == .clipboard else { return }
+                self?.layout(animated: true)
+            }
+            .store(in: &cancellables)
+        FileTrayStore.shared.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard IslandChrome.shared.activeModule == .files else { return }
+                self?.layout(animated: true)
+            }
+            .store(in: &cancellables)
+        NotchInboxStore.shared.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard IslandChrome.shared.activeModule == .alerts else { return }
+                self?.layout(animated: true)
+            }
+            .store(in: &cancellables)
+        LocalHub.shared.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                let module = IslandChrome.shared.activeModule
+                guard module == .share || module == .companion else { return }
+                self?.layout(animated: true)
+            }
+            .store(in: &cancellables)
+        PluginStore.shared.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard IslandChrome.shared.activeModule == .plugins else { return }
+                self?.layout(animated: true)
+            }
+            .store(in: &cancellables)
+        NowPlayingStore.shared.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard IslandChrome.shared.activeModule == .media else { return }
+                self?.layout(animated: true)
+            }
+            .store(in: &cancellables)
 
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(screenChanged),
             name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(openAlerts),
+            name: .macSoundOpenAlerts,
             object: nil
         )
 
@@ -307,6 +362,16 @@ final class AppController: NSObject {
             defaults.set(true, forKey: "didShowMixer")
         }
 
+        NotchInboxStore.shared.shouldBanner = { [weak engine] in
+            !(engine?.isExpanded ?? false)
+        }
+        LocalHub.shared.attach(engine: engine)
+        ClipboardStore.shared.start()
+        FileTrayStore.shared.start()
+        NotchInboxStore.shared.start()
+        PluginStore.shared.start()
+        NowPlayingStore.shared.start()
+        LocalHub.shared.start()
         engine.start()
         layout(animated: false)
         if NotchLocator.notch() != nil {
@@ -323,11 +388,23 @@ final class AppController: NSObject {
     func stop() {
         shapeView.cancelShelfAnimation()
         engine.stop()
+        ClipboardStore.shared.stop()
+        FileTrayStore.shared.stop()
+        NotchInboxStore.shared.stop()
+        PluginStore.shared.stop()
+        NowPlayingStore.shared.stop()
+        LocalHub.shared.stop()
         removeMonitors()
     }
 
     @objc private func screenChanged() {
         layout(animated: false)
+    }
+
+    @objc private func openAlerts() {
+        IslandChrome.shared.activeModule = .alerts
+        engine.isExpanded = true
+        layout(animated: true)
     }
 
     @objc private func toggleFromStatusItem() {
@@ -403,11 +480,42 @@ final class AppController: NSObject {
     }
 
     private func contentHeight() -> CGFloat {
-        NotchMetrics.expandedHeight(
-            appCount: engine.apps.count,
-            showsWarning: engine.captureWarning != nil,
-            showsNotice: engine.notice != nil
-        )
+        let notice = engine.notice != nil
+        switch IslandChrome.shared.activeModule {
+        case .volume:
+            return NotchMetrics.expandedHeight(
+                appCount: engine.apps.count,
+                showsWarning: engine.captureWarning != nil,
+                showsNotice: notice
+            )
+        case .clipboard:
+            return NotchMetrics.moduleShelfHeight(
+                itemCount: ClipboardStore.shared.items.count,
+                showsNotice: notice
+            )
+        case .files:
+            return NotchMetrics.moduleShelfHeight(
+                itemCount: max(FileTrayStore.shared.items.count, 1),
+                showsNotice: notice
+            )
+        case .alerts:
+            return NotchMetrics.moduleShelfHeight(
+                itemCount: NotchInboxStore.shared.items.count,
+                showsNotice: notice
+            )
+        case .media:
+            return NotchMetrics.fixedModuleHeight(168, showsNotice: notice)
+        case .share:
+            let count = max(FileTrayStore.shared.items.count + LocalHub.shared.shareLinks.count, 1)
+            return NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
+        case .companion:
+            return NotchMetrics.fixedModuleHeight(280, showsNotice: notice)
+        case .plugins:
+            return NotchMetrics.moduleShelfHeight(
+                itemCount: max(PluginStore.shared.plugins.count, 1),
+                showsNotice: notice
+            )
+        }
     }
 
     private func move(to frame: NSRect, animated: Bool) {
@@ -499,7 +607,7 @@ final class AppController: NSObject {
     private func ensureStatusItem() {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let image = NSImage(systemSymbolName: "speaker.wave.2.fill", accessibilityDescription: "MacSound")
+        let image = NSImage(systemSymbolName: "speaker.wave.2.fill", accessibilityDescription: "NotchPanel")
         image?.isTemplate = true
         item.button?.image = image
         item.button?.target = self
@@ -510,12 +618,14 @@ final class AppController: NSObject {
 
     private func installMonitors() {
         if globalMonitor == nil {
-            globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
+            // Dismiss on mouse-up, not mouse-down. A Finder click that starts a
+            // file drag must not close the shelf before the drop can land.
+            globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
                 self?.collapseIfOutside()
             }
         }
         if localMonitor == nil {
-            localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
+            localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .keyDown]) { [weak self] event in
                 guard let self else { return event }
                 if event.type == .keyDown, event.keyCode == 53 {
                     if IslandChrome.shared.infoOpen {
@@ -526,7 +636,7 @@ final class AppController: NSObject {
                     self.layout(animated: true)
                     return nil
                 }
-                if event.type == .leftMouseDown {
+                if event.type == .leftMouseUp {
                     self.collapseIfOutside()
                 }
                 return event

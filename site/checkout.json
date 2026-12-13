@@ -1,7 +1,8 @@
 {
-  "price": "$19",
+  "price": "$9",
+  "compareAt": "$18",
+  "saleLabel": "End of year sale",
+  "saleEnds": "2027-01-13T18:29:59.000Z",
   "checkoutURL": "https://buy.polar.sh/polar_cl_wA4HPvbp23HP83EzhjWAZaiet5o5WvTCyLLWj2Q6LnB",
-  "downloadURL": "/macsound/MacSound.zip?v=trial",
-  "couponCode": "TA20",
-  "couponLabel": "20% off"
+  "downloadURL": "/NotchPanel.zip?v=trial"
 }

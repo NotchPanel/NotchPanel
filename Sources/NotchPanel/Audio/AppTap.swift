@@ -18,7 +18,7 @@ enum AudioTapError: LocalizedError {
 
 /// One app's private process tap.
 ///
-/// The tap silences that app on the hardware output while MacSound is reading it,
+/// The tap silences that app on the hardware output while NotchPanel is reading it,
 /// and the aggregate plays the same audio back at the slider's gain. At 100% the
 /// tap is torn down, so the app plays normally and a crash returns the sound.
 @available(macOS 14.2, *)
@@ -85,7 +85,7 @@ final class AppTap: @unchecked Sendable {
 
     private func start(name: String, device: OutputDevice) throws {
         let description = CATapDescription(stereoMixdownOfProcesses: processIDs)
-        description.name = "MacSound \(name)"
+        description.name = "NotchPanel \(name)"
         description.isPrivate = true
         description.muteBehavior = .mutedWhenTapped
 
@@ -98,8 +98,8 @@ final class AppTap: @unchecked Sendable {
 
         let tapUID = AudioObjects.copyString(createdTap, kAudioTapPropertyUID) ?? description.uuid.uuidString
         let aggregate: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "MacSound \(name)",
-            kAudioAggregateDeviceUIDKey: "app.macsound.aggregate.\(UUID().uuidString)",
+            kAudioAggregateDeviceNameKey: "NotchPanel \(name)",
+            kAudioAggregateDeviceUIDKey: "app.notchpanel.aggregate.\(UUID().uuidString)",
             kAudioAggregateDeviceMainSubDeviceKey: device.uid,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
@@ -150,7 +150,7 @@ final class AppTap: @unchecked Sendable {
         guard status == noErr else { throw AudioTapError.status("Read stream format", status) }
         let isFloat = (asbd.mFormatFlags & kAudioFormatFlagIsFloat) != 0
         guard asbd.mFormatID == kAudioFormatLinearPCM, isFloat, asbd.mBitsPerChannel == 32 else {
-            throw AudioTapError.message("This output device is not 32-bit float, so MacSound cannot adjust it safely.")
+            throw AudioTapError.message("This output device is not 32-bit float, so NotchPanel cannot adjust it safely.")
         }
     }
 

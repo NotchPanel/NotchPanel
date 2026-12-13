@@ -3,26 +3,33 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-echo "Building MacSound…"
+echo "Building NotchPanel…"
 swift build -c release
 
-BIN=".build/release/MacSound"
-APP="dist/MacSound.app"
+BIN=".build/release/NotchPanel"
+APP="dist/NotchPanel.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # The running app locks the binary. Quit it before replacing.
-killall MacSound 2>/dev/null || true
+killall NotchPanel MacSound 2>/dev/null || true
 sleep 0.2
 
-cp "$BIN" "$APP/Contents/MacOS/MacSound"
+cp "$BIN" "$APP/Contents/MacOS/NotchPanel"
 cp Info.plist "$APP/Contents/Info.plist"
 
-ICON_SRC="$(mktemp /tmp/macsound-icon.XXXXXX.png)"
-swiftc -framework AppKit -o /tmp/macsound-make-icon Scripts/make-icon.swift
-/tmp/macsound-make-icon "$ICON_SRC"
+# Optional worldwide-share upload secret (never commit this file).
+if [[ -f ShareSecret.txt ]]; then
+  cp ShareSecret.txt "$APP/Contents/Resources/ShareSecret.txt"
+elif [[ -f /tmp/notchpanel-upload-secret.txt ]]; then
+  cp /tmp/notchpanel-upload-secret.txt "$APP/Contents/Resources/ShareSecret.txt"
+fi
 
-ICONSET="$(mktemp -d /tmp/macsound-iconset.XXXXXX)"
+ICON_SRC="$(mktemp /tmp/notchpanel-icon.XXXXXX.png)"
+swiftc -framework AppKit -o /tmp/notchpanel-make-icon Scripts/make-icon.swift
+/tmp/notchpanel-make-icon "$ICON_SRC"
+
+ICONSET="$(mktemp -d /tmp/notchpanel-iconset.XXXXXX)"
 mkdir -p "$ICONSET/AppIcon.iconset"
 sips -z 16 16 "$ICON_SRC" --out "$ICONSET/AppIcon.iconset/icon_16x16.png" >/dev/null
 sips -z 32 32 "$ICON_SRC" --out "$ICONSET/AppIcon.iconset/icon_16x16@2x.png" >/dev/null

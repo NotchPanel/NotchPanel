@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "notchpanel",
+  "main": "workers/share-worker.js",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "notchpanel.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/t/*"]
+  },
+  "r2_buckets": [
+    {
+      "binding": "WEB",
+      "bucket_name": "notchpanel-web"
+    },
+    {
+      "binding": "SHARES",
+      "bucket_name": "notchpanel-shares"
+    }
+  ],
+  "vars": {
+    "PUBLIC_BASE": "https://notchpanel.com",
+
+    "MAX_BYTES": "104857600",
+    "DEFAULT_TTL_SECONDS": "604800"
+  }
+}

@@ -1,19 +1,19 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" alt="MacSound icon: a white speaker on a black rounded square">
+  <img src="docs/icon.png" width="128" alt="NotchPanel icon: a white speaker on a black rounded square">
 </p>
 
-<h1 align="center">MacSound</h1>
+<h1 align="center">NotchPanel</h1>
 
 <p align="center">
   Per-app volume for macOS. A speaker in the notch, and a slider for every app that is playing.
 </p>
 
 <p align="center">
-  <a href="https://github.com/TufaylAhmed/MacSound/releases/latest"><img alt="macOS 14.4 or later" src="https://img.shields.io/badge/macOS-14.4+-000000?style=for-the-badge&logo=apple&logoColor=white"></a>
+  <a href="https://github.com/NotchPanel/NotchPanel/releases/latest"><img alt="macOS 14.4 or later" src="https://img.shields.io/badge/macOS-14.4+-000000?style=for-the-badge&logo=apple&logoColor=white"></a>
   <img alt="Swift" src="https://img.shields.io/badge/Swift-6-F05138?style=for-the-badge&logo=swift&logoColor=white">
   <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-arm64-555555?style=for-the-badge&logo=apple&logoColor=white">
-  <a href="https://github.com/TufaylAhmed/MacSound/pkgs/npm/macsound"><img alt="npm package" src="https://img.shields.io/badge/npm-@tufaylahmed%2Fmacsound-CB3837?style=for-the-badge&logo=npm&logoColor=white"></a>
-  <a href="https://github.com/TufaylAhmed/homebrew-macsound"><img alt="Homebrew cask" src="https://img.shields.io/badge/homebrew-cask-FBB040?style=for-the-badge&logo=homebrew&logoColor=black"></a>
+  <a href="https://github.com/NotchPanel/NotchPanel/pkgs/npm/notchpanel"><img alt="npm package" src="https://img.shields.io/badge/npm-@tufaylahmed%2Fnotchpanel-CB3837?style=for-the-badge&logo=npm&logoColor=white"></a>
+  <a href="https://github.com/TufaylAhmed/homebrew-notchpanel"><img alt="Homebrew cask" src="https://img.shields.io/badge/homebrew-cask-FBB040?style=for-the-badge&logo=homebrew&logoColor=black"></a>
 </p>
 
 <table align="center">
@@ -56,33 +56,33 @@
   </tr>
 </table>
 
-macOS has a single output volume. It does not let you turn Chrome down and leave Music alone. MacSound adds that mixer without a driver or a kernel extension.
+macOS has a single output volume. It does not let you turn Chrome down and leave Music alone. NotchPanel adds that mixer without a driver or a kernel extension.
 
-Leave an app at 100% and it plays as usual. Turn it down or mute it, and MacSound takes that app’s audio, applies the level, and plays it back. Quit MacSound, or let it crash, and every app is heard at full volume again. The Mac’s own volume stays the master.
+Leave an app at 100% and it plays as usual. Turn it down or mute it, and NotchPanel takes that app’s audio, applies the level, and plays it back. Quit NotchPanel, or let it crash, and every app is heard at full volume again. The Mac’s own volume stays the master.
 
 Requires macOS 14.4 or later. The published build is for Apple silicon.
 
 ## <img src="docs/icons/apple-mark.svg" width="26" valign="middle" alt=""> Install
 
-Download [MacSound 1.2.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` into the Applications folder.
+Download [NotchPanel 1.2.0](https://github.com/NotchPanel/NotchPanel/releases/latest), unzip it, and move `NotchPanel.app` into the Applications folder.
 
 Or install it with Homebrew. The first time, Homebrew asks you to trust the tap.
 
 ```sh
-brew install --cask tufaylahmed/macsound/macsound
+brew install --cask tufaylahmed/notchpanel/notchpanel
 ```
 
 Or install it from npm, then run it.
 
 ```sh
-npm install -g @tufaylahmed/macsound
-macsound
+npm install -g @tufaylahmed/notchpanel
+notchpanel
 ```
 
 The same installer is on GitHub Packages. That registry needs a GitHub token with `read:packages`. The zip, Homebrew, and the public npm package do not.
 
 ```sh
-npm install -g @tufaylahmed/macsound --registry https://npm.pkg.github.com
+npm install -g @tufaylahmed/notchpanel --registry https://npm.pkg.github.com
 ```
 
 ## <img src="docs/icons/speaker.svg" width="26" valign="middle" alt=""> Using it
@@ -95,15 +95,15 @@ The speaker hangs from the notch, tucked under the camera so only the icon shows
 - Double-click an app’s percentage to put it back to 100%.
 - Right-click the notch speaker for Open at Login and Quit.
 
-The first time you move an app’s slider, macOS asks for **System Audio Recording**. Allow MacSound. Nothing is recorded or sent anywhere. The audio stays on this Mac and is only used to set that app’s level.
+The first time you move an app’s slider, macOS asks for **System Audio Recording**. Allow NotchPanel. Nothing is recorded or sent anywhere. The audio stays on this Mac and is only used to set that app’s level.
 
-If the prompt does not appear, open **System Settings → Privacy & Security → Screen & System Audio Recording** and turn MacSound on under **System Audio Recording Only**.
+If the prompt does not appear, open **System Settings → Privacy & Security → Screen & System Audio Recording** and turn NotchPanel on under **System Audio Recording Only**.
 
 This build is signed ad hoc. Each rebuild looks like a new app to macOS until it is signed with a Developer ID certificate, so the permission prompt comes back after a rebuild.
 
 ## <img src="docs/icons/swift.svg" width="26" valign="middle" alt=""> Architecture
 
-MacSound is one Swift package and one menu-bar agent (`LSUIElement`). There is no helper process and no audio plugin. `AppDelegate` starts `AppController`, which owns the windows, and `MixerEngine`, which owns the app list and the taps.
+NotchPanel is one Swift package and one menu-bar agent (`LSUIElement`). There is no helper process and no audio plugin. `AppDelegate` starts `AppController`, which owns the windows, and `MixerEngine`, which owns the app list and the taps.
 
 ```mermaid
 flowchart TB
@@ -129,26 +129,26 @@ flowchart TB
 
 ### How a slider changes one app
 
-macOS will not set another app’s volume. The public process-tap API (macOS 14.2, used here from 14.4) can listen to one process. MacSound uses that as a gain stage.
+macOS will not set another app’s volume. The public process-tap API (macOS 14.2, used here from 14.4) can listen to one process. NotchPanel uses that as a gain stage.
 
 1. `ProcessCatalog` asks Core Audio for every process object (`kAudioHardwarePropertyProcessObjectList`) and groups them into the app you opened.
-2. While an app stays at 100% and unmuted, MacSound does not touch it.
+2. While an app stays at 100% and unmuted, NotchPanel does not touch it.
 3. When you lower it or mute it, `AppTap` creates a private `CATapDescription` for that app’s process IDs, with `muteBehavior` set to `mutedWhenTapped`. The system stops playing that app on the speakers while the tap is being read.
 4. The tap is attached to a private aggregate device whose main device is the current output. Drift compensation stays on. An IO callback copies the tap’s 32-bit float samples to the output and ramps the gain toward the slider so the level does not click.
-5. At 100% again, the tap and the aggregate are destroyed. The app plays normally. If MacSound quits mid-tap, Core Audio tears the tap down with it, so the app is not left silent.
+5. At 100% again, the tap and the aggregate are destroyed. The app plays normally. If NotchPanel quits mid-tap, Core Audio tears the tap down with it, so the app is not left silent.
 
 The callback does not allocate, lock, or log. Sliders ignore the value SwiftUI writes when a row appears. A level is applied only while the mouse button is down, or from the mute button.
 
-Saved levels live in UserDefaults under the bundle id `app.macsound.MacSound`, keyed by the app’s bundle identifier. A row at 100% and unmuted is deleted from that store.
+Saved levels live in UserDefaults under the bundle id `app.notchpanel.NotchPanel`, keyed by the app’s bundle identifier. A row at 100% and unmuted is deleted from that store.
 
 ### Finding the app that is playing
 
 One app is often several processes. Chrome helpers, Safari’s WebKit GPU process, and similar tools should not each get a slider.
 
 - A process whose executable lives inside an `.app` is grouped under the outermost app bundle.
-- WebKit and GPU helpers are often reparented to `launchd` and live under `/System`. For those, MacSound calls `responsibility_get_pid_responsible_for_pid` and adopts the result only when that process is a regular app. Safari stays Safari, not `com.apple.WebKit.GPU`.
+- WebKit and GPU helpers are often reparented to `launchd` and live under `/System`. For those, NotchPanel calls `responsibility_get_pid_responsible_for_pid` and adopts the result only when that process is a regular app. Safari stays Safari, not `com.apple.WebKit.GPU`.
 - A standalone tool, such as a command-line player, stays its own row.
-- `coreaudiod` and MacSound itself are never listed.
+- `coreaudiod` and NotchPanel itself are never listed.
 
 The catalog refreshes about once a second. A row lingers briefly after audio stops so the slider does not vanish between tracks.
 
@@ -170,7 +170,7 @@ The glass panel’s right edge lines up with the straight part of the bar, not t
 The app icon is a white speaker on a black rounded square. `Scripts/make-icon.swift` draws it, and `Scripts/build-app.sh` turns that drawing into `AppIcon.icns`.
 
 <p align="center">
-  <img src="docs/icon.png" width="96" alt="MacSound app icon">
+  <img src="docs/icon.png" width="96" alt="NotchPanel app icon">
 </p>
 
 The notch and the rows use SF Symbols, in white and monochrome:
@@ -187,7 +187,7 @@ Each playing app shows its own icon, read from the app bundle. The notch speaker
 ## Project layout
 
 ```
-Sources/MacSound/
+Sources/NotchPanel/
   AppDelegate.swift          menu-bar agent, Quit menu
   LaunchAtLogin.swift        SMAppService
   LicenseCenter.swift        Polar key check; this copy is unlocked
@@ -199,7 +199,7 @@ Sources/MacSound/
   UI/IslandView.swift        glass mixer and the notch speaker
 Scripts/build-app.sh         release build, icon, ad-hoc signature
 Scripts/make-icon.swift      the speaker icon
-bin/macsound.js              npm installer for the GitHub release
+bin/notchpanel.js              npm installer for the GitHub release
 ```
 
 ## <img src="docs/icons/xcode.svg" width="26" valign="middle" alt=""> Build
@@ -208,25 +208,25 @@ Xcode command line tools are enough. `xcodebuild` is not required.
 
 ```sh
 ./Scripts/build-app.sh
-open dist/MacSound.app
+open dist/NotchPanel.app
 ```
 
-The script builds the release binary, quits a running MacSound so the binary can be replaced, writes `dist/MacSound.app`, and signs it ad hoc.
+The script builds the release binary, quits a running NotchPanel so the binary can be replaced, writes `dist/NotchPanel.app`, and signs it ad hoc.
 
 `swift run` works for a quick check. Pass `--dump-audio` to print the catalog instead of opening the mixer.
 
 ## Privacy
 
-The only purpose string is `NSAudioCaptureUsageDescription`. MacSound reads process audio in order to change its level. It does not write a file or send the audio anywhere. After a Polar organization id is set, entering a license key sends that key and the Mac’s name to Polar. Until that id is set, the app does not contact the store.
+The only purpose string is `NSAudioCaptureUsageDescription`. NotchPanel reads process audio in order to change its level. It does not write a file or send the audio anywhere. After a Polar organization id is set, entering a license key sends that key and the Mac’s name to Polar. Until that id is set, the app does not contact the store.
 
 ## Selling it
 
 The app is an ordinary bundle, so it can be sold as a download.
 
 1. Join the Apple Developer Program and create a **Developer ID Application** certificate.
-2. Sign `dist/MacSound.app` with that certificate and notarize it with `notarytool`.
+2. Sign `dist/NotchPanel.app` with that certificate and notarize it with `notarytool`.
 3. Ship a disk image or zip. Sell it on [Polar](https://polar.sh). Lemon Squeezy closed new signups on 16 November 2026 and stops payment processing on 31 March 2027, so a new store cannot be opened there. Polar takes the payment, issues the license key, and shows both on its dashboard. Paddle Billing can take a payment, but it does not issue license keys, so the app cannot check a Paddle purchase by itself.
-4. The CausQ Polar organization already has a MacSound product at $19 once, with a license-key benefit limited to 3 Macs. Polar emails the key when the payment succeeds. Coupon code TA20 takes 20% off at checkout. `LicenseCenter` has that organization id and benefit id. The checkout link is in `site/checkout.json`. Polar will not open the payment page until the CausQ organization finishes its details and payout account.
+4. The CausQ Polar organization already has a NotchPanel product at $9 once, with a license-key benefit limited to 3 Macs. Polar emails the key when the payment succeeds. The site runs an End of year sale (50% off the $18 compare-at) with a countdown from `site/checkout.json`; there is no coupon code. `LicenseCenter` has that organization id and benefit id. The checkout link is in `site/checkout.json`. Polar will not open the payment page until the CausQ organization finishes its details and payout account.
 5. The first launch starts a 30-day trial on that Mac. Nothing is sent. After 30 days the mixer stops changing an app’s volume until a key for this organization is active. Activating a key sends the key and the Mac’s name to Polar, and the device shows on the benefit’s License Keys tab. The buyer gets the key from Polar’s customer portal after paying. While `organizationID` is empty, a key cannot be checked.
 
 A direct sale is the usual path for an audio utility. The Mac App Store can work too: the tap API is public, and the only privacy string is the one above. Review is stricter and updates are slower.
@@ -235,7 +235,7 @@ Put the sold copy in `/Applications` if Open at Login should stick. macOS ties t
 
 ## <img src="docs/icons/github-mark.svg" width="26" valign="middle" alt=""> License
 
-MacSound is proprietary software, copyright © 2026 Tufail Ahmed Sheikh. The terms are in [LICENSE](LICENSE).
+NotchPanel is proprietary software, copyright © 2026 Tufail Ahmed Sheikh. The terms are in [LICENSE](LICENSE).
 
 You may install and use the official builds. You may read the source. You may not redistribute the app or the source, and you may not ship a modified copy. The npm package and the Homebrew cask are installers for an official build. They are not an open-source grant.
 

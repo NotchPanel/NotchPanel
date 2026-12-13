@@ -9,8 +9,8 @@ const path = require("path");
 
 // Official app release. A package patch does not ship a new zip.
 const version = "1.2.0";
-const asset = `MacSound-${version}.zip`;
-const releaseURL = `https://github.com/TufaylAhmed/MacSound/releases/download/v${version}/${asset}`;
+const asset = `NotchPanel-${version}.zip`;
+const releaseURL = `https://github.com/NotchPanel/NotchPanel/releases/download/v${version}/${asset}`;
 
 function fail(message) {
   console.error(message);
@@ -28,7 +28,7 @@ function download(url, destination) {
       }
       if (status !== 200) {
         response.resume();
-        reject(new Error(`Could not download MacSound (${status}).`));
+        reject(new Error(`Could not download NotchPanel (${status}).`));
         return;
       }
       const file = fs.createWriteStream(destination);
@@ -50,7 +50,7 @@ function writable(directory) {
 }
 
 async function main() {
-  if (process.platform !== "darwin") fail("MacSound runs on macOS.");
+  if (process.platform !== "darwin") fail("NotchPanel runs on macOS.");
   if (process.arch !== "arm64") fail("This release is built for Apple silicon.");
 
   const applications = writable("/Applications")
@@ -58,19 +58,19 @@ async function main() {
     : path.join(os.homedir(), "Applications");
   fs.mkdirSync(applications, { recursive: true });
 
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), "macsound-"));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "notchpanel-"));
   const zipPath = path.join(work, asset);
-  console.log(`Downloading MacSound ${version}…`);
+  console.log(`Downloading NotchPanel ${version}…`);
   await download(releaseURL, zipPath);
 
   const unpacked = path.join(work, "unpacked");
   fs.mkdirSync(unpacked);
   execFileSync("ditto", ["-x", "-k", zipPath, unpacked], { stdio: "inherit" });
 
-  const app = path.join(unpacked, "MacSound.app");
-  if (!fs.existsSync(app)) fail("The release did not contain MacSound.app.");
+  const app = path.join(unpacked, "NotchPanel.app");
+  if (!fs.existsSync(app)) fail("The release did not contain NotchPanel.app.");
 
-  const target = path.join(applications, "MacSound.app");
+  const target = path.join(applications, "NotchPanel.app");
   fs.rmSync(target, { recursive: true, force: true });
   execFileSync("ditto", [app, target]);
   try {

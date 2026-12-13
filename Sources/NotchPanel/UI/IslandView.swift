@@ -19,6 +19,8 @@ enum NotchMetrics {
     static let expandedCorner: CGFloat = 32
     /// Text and sliders stay inside the curves, with the same inset on both sides.
     static let contentInset: CGFloat = 28
+    static let moduleSwitcher: CGFloat = 36
+    static let moduleHeader: CGFloat = 32
     static let systemBlock: CGFloat = 112
     static let row: CGFloat = 72
     static let empty: CGFloat = 96
@@ -102,7 +104,67 @@ enum NotchMetrics {
 
     static func expandedHeight(appCount: Int, showsWarning: Bool, showsNotice: Bool) -> CGFloat {
         let list = appCount == 0 ? empty : min(CGFloat(appCount) * row, maxList)
-        return lip + systemBlock + (showsWarning ? warning : 0) + list + footer + (showsNotice ? notice : 0)
+        return lip + moduleSwitcher + systemBlock + (showsWarning ? warning : 0) + list + footer + (showsNotice ? notice : 0)
+    }
+
+    /// Clipboard / Files shelf height. Same list metrics as the mixer rows.
+    static func moduleShelfHeight(itemCount: Int, showsNotice: Bool) -> CGFloat {
+        let list = itemCount == 0 ? empty : min(CGFloat(itemCount) * row, maxList)
+        let header = itemCount == 0 ? 0 : moduleHeader
+        return lip + moduleSwitcher + header + list + footer + (showsNotice ? notice : 0)
+    }
+
+    static func fixedModuleHeight(_ body: CGFloat, showsNotice: Bool) -> CGFloat {
+        lip + moduleSwitcher + body + footer + (showsNotice ? notice : 0)
+    }
+}
+
+enum IslandModule: String, CaseIterable, Identifiable {
+    case volume
+    case clipboard
+    case files
+    case media
+    case share
+    case companion
+    case alerts
+    case plugins
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .volume: return "Volume"
+        case .clipboard: return "Clipboard"
+        case .files: return "Files"
+        case .media: return "Media"
+        case .share: return "Share"
+        case .companion: return "Companion"
+        case .alerts: return "Alerts"
+        case .plugins: return "Plugins"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .volume: return "speaker.wave.2"
+        case .clipboard: return "doc.on.clipboard"
+        case .files: return "tray"
+        case .media: return "music.note"
+        case .share: return "link"
+        case .companion: return "iphone"
+        case .alerts: return "bell"
+        case .plugins: return "puzzlepiece.extension"
+        }
+    }
+
+    private static let defaultsKey = "islandModule"
+
+    static var stored: IslandModule {
+        IslandModule(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .volume
+    }
+
+    static func persist(_ module: IslandModule) {
+        UserDefaults.standard.set(module.rawValue, forKey: defaultsKey)
     }
 }
 
@@ -115,6 +177,12 @@ final class IslandChrome: ObservableObject {
     @Published var shelfIdle = true
     /// Becomes true early in the open so the mixer fades in with the shelf, not after it.
     @Published var shelfReady = false
+    @Published var activeModule: IslandModule = IslandModule.stored {
+        didSet {
+            guard activeModule != oldValue else { return }
+            IslandModule.persist(activeModule)
+        }
+    }
 }
 
 @available(macOS 14.2, *)
@@ -182,11 +250,59 @@ struct IslandView: View {
     @FocusState private var keyFieldFocused: Bool
 
     var body: some View {
-        mixer
+        VStack(spacing: 0) {
+            moduleSwitcher
+            Group {
+                switch chrome.activeModule {
+                case .volume:
+                    mixerBody
+                case .clipboard:
+                    ClipboardView()
+                case .files:
+                    FileTrayView()
+                case .media:
+                    MediaView()
+                case .share:
+                    ShareView()
+                case .companion:
+                    CompanionView()
+                case .alerts:
+                    NotchInboxView()
+                case .plugins:
+                    PluginsView(engine: engine)
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            footer
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private var mixer: some View {
+    private var moduleSwitcher: some View {
+        HStack(spacing: 2) {
+            ForEach(IslandModule.allCases) { module in
+                let selected = chrome.activeModule == module
+                Button {
+                    chrome.activeModule = module
+                } label: {
+                    Image(systemName: module.symbol)
+                        .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                        .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(module.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityLabel(module.title)
+            }
+        }
+        .padding(.horizontal, NotchMetrics.contentInset)
+        .frame(height: NotchMetrics.moduleSwitcher)
+    }
+
+    private var mixerBody: some View {
         VStack(spacing: 0) {
             systemBlock
             if let warning = engine.captureWarning {
@@ -206,7 +322,6 @@ struct IslandView: View {
                 .scrollContentBackground(.hidden)
                 .frame(maxHeight: .infinity)
             }
-            footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -214,7 +329,7 @@ struct IslandView: View {
     private var systemBlock: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("MacSound")
+                Text("NotchPanel")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
@@ -388,14 +503,17 @@ struct IslandView: View {
     private var infoMenu: some View {
         VStack(alignment: .leading, spacing: 14) {
             infoBlock(title: "How it works") {
-                Text("Drag a slider to set an app’s volume. Double-click the percentage to restore 100%. At full volume, MacSound steps aside and the app plays as usual.")
+                Text("Drag a slider to set an app’s volume. Double-click the percentage to restore 100%. At full volume, NotchPanel steps aside and the app plays as usual.")
                 Text("macOS asks for System Audio Recording once. Audio stays on this Mac.")
+                Text("Clipboard history and the file tray stay on this Mac. Sensitive pasteboard types are skipped.")
+                Text("Alerts lists NotchPanel notices. Companion and Share use a local network link only — nothing is uploaded.")
+                Text("Plugins are JSON files in Application Support. Media controls Now Playing on this Mac.")
             }
             infoBlock(title: "License") {
                 Text(licenses.note)
                 Text("One purchase covers up to three Macs.")
                 Button("Get a license") {
-                    NSWorkspace.shared.open(URL(string: "https://tufaylahmed.com/macsound/#buy")!)
+                    NSWorkspace.shared.open(URL(string: "https://notchpanel.com/#buy")!)
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 11, weight: .semibold))
@@ -510,14 +628,14 @@ struct NotchEarView: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .accessibilityLabel("MacSound")
+        .accessibilityLabel("NotchPanel")
         .accessibilityHint("Shows a volume slider for each app that is playing")
         .contextMenu {
             Button(engine.launchesAtLogin ? "Don’t Open at Login" : "Open at Login") {
                 engine.setLaunchAtLogin(!engine.launchesAtLogin)
             }
             Divider()
-            Button("Quit MacSound") { NSApp.terminate(nil) }
+            Button("Quit NotchPanel") { NSApp.terminate(nil) }
         }
     }
 

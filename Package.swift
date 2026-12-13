@@ -2,15 +2,15 @@
 import PackageDescription
 
 let package = Package(
-    name: "MacSound",
+    name: "NotchPanel",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "MacSound", targets: ["MacSound"])
+        .executable(name: "NotchPanel", targets: ["NotchPanel"])
     ],
     targets: [
         .executableTarget(
-            name: "MacSound",
-            path: "Sources/MacSound",
+            name: "NotchPanel",
+            path: "Sources/NotchPanel",
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]

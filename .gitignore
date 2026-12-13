@@ -4,4 +4,15 @@ dist/
 .swiftpm/
 *.xcuserstate
 site/MacSound.zip
+site/NotchPanel.zip
 token
+ShareSecret.txt
+.wrangler/
+node_modules/
+
+# local capture dumps
+1.png
+2.png
+islandclosed.png
+openisland.png
+site/media/macsound-demo.mp4

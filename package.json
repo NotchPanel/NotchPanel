@@ -1,9 +1,9 @@
 {
-  "name": "@tufaylahmed/macsound",
+  "name": "@tufaylahmed/notchpanel",
   "version": "1.2.0",
   "description": "Per-app volume mixer for macOS. A speaker in the notch, and a slider for every app that is playing.",
   "bin": {
-    "macsound": "bin/macsound.js"
+    "notchpanel": "bin/notchpanel.js"
   },
   "files": [
     "bin",
@@ -24,18 +24,18 @@
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/TufaylAhmed/MacSound.git"
+    "url": "git+https://github.com/NotchPanel/NotchPanel.git"
   },
-  "homepage": "https://github.com/TufaylAhmed/MacSound#readme",
+  "homepage": "https://github.com/NotchPanel/NotchPanel#readme",
   "bugs": {
-    "url": "https://github.com/TufaylAhmed/MacSound/issues"
+    "url": "https://github.com/NotchPanel/NotchPanel/issues"
   },
   "keywords": [
     "macos",
     "audio",
     "volume",
     "mixer",
-    "macsound"
+    "notchpanel"
   ],
   "engines": {
     "node": ">=18"

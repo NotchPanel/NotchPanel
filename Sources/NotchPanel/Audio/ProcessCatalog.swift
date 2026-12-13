@@ -13,7 +13,7 @@ struct DiscoveredApp: Equatable {
 
 enum ProcessCatalog {
     private static let blockedNames: Set<String> = [
-        "coreaudiod", "audioanalyticsd", "usbaudiod", "bluetoothaudiod", "MacSound",
+        "coreaudiod", "audioanalyticsd", "usbaudiod", "bluetoothaudiod", "NotchPanel",
     ]
 
     static func snapshot() -> [DiscoveredApp] {

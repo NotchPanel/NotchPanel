@@ -4,14 +4,14 @@ import Foundation
 /// so none is shipped in the app. Each activation is a device on the Polar dashboard.
 ///
 /// The first launch starts a 30-day trial on this Mac. Nothing is sent.
-/// After the trial, volume changes wait for a Polar key for the MacSound benefit.
+/// After the trial, volume changes wait for a Polar key for the NotchPanel benefit.
 @MainActor
 final class LicenseCenter: ObservableObject {
     static let shared = LicenseCenter()
 
     /// CausQ organization on Polar. The 30-day trial still runs before this is required.
     static let organizationID = "ac1a6177-a39f-4215-80e3-1ada3ca9fdbb"
-    /// MacSound license-key benefit. A key for another product is refused.
+    /// NotchPanel license-key benefit. A key for another product is refused.
     static let benefitID = "d4665e42-bf41-45cc-aa2e-2822c9ed929c"
 
     @Published private(set) var hasKey = false
@@ -195,7 +195,7 @@ final class LicenseCenter: ObservableObject {
             return "This license is not active."
         }
         if !benefitID.isEmpty, let benefit, benefit.caseInsensitiveCompare(benefitID) != .orderedSame {
-            return "That key is not for MacSound."
+            return "That key is not for NotchPanel."
         }
         return nil
     }

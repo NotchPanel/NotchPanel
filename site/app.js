@@ -1,10 +1,11 @@
 async function loadOffer() {
   const offer = {
-    price: "$19",
+    price: "$9",
+    compareAt: "$18",
+    saleLabel: "End of year sale",
+    saleEnds: "2027-01-13T18:29:59.000Z",
     checkoutURL: "",
-    downloadURL: "/macsound/MacSound.zip?v=trial",
-    couponCode: "TA20",
-    couponLabel: "20% off",
+    downloadURL: "/notchpanel/NotchPanel.zip?v=trial",
   };
   try {
     const response = await fetch("checkout.json", { cache: "no-store" });
@@ -13,18 +14,40 @@ async function loadOffer() {
     /* the page still offers the download and the price written in the HTML */
   }
 
+  const endsAt = Date.parse(offer.saleEnds || "");
+  const onSale = Number.isFinite(endsAt) && endsAt > Date.now();
+  const payPrice = offer.price;
+
   document.querySelectorAll("[data-price]").forEach((node) => {
-    node.textContent = offer.price;
+    node.textContent = payPrice;
   });
 
-  const coupon = document.querySelector("#coupon");
-  const code = (offer.couponCode || "").trim();
-  if (coupon) {
-    coupon.hidden = code.length === 0;
-    const codeNode = coupon.querySelector("[data-coupon]");
-    const labelNode = coupon.querySelector("[data-coupon-label]");
-    if (codeNode && code) codeNode.textContent = code;
-    if (labelNode && offer.couponLabel) labelNode.textContent = offer.couponLabel;
+  const saleBlocks = [...document.querySelectorAll("#sale, #hero-sale, #countdown")];
+  const compares = [...document.querySelectorAll("[data-compare-at]")];
+  const saleLabels = [...document.querySelectorAll("[data-sale-label]")];
+  const clocks = [...document.querySelectorAll("[data-countdown]")];
+
+  saleLabels.forEach((node) => {
+    if (offer.saleLabel) node.textContent = offer.saleLabel;
+  });
+  compares.forEach((node) => {
+    node.hidden = !(onSale && offer.compareAt);
+    if (offer.compareAt) node.textContent = offer.compareAt;
+  });
+  saleBlocks.forEach((node) => {
+    node.hidden = !onSale;
+  });
+
+  if (onSale && clocks.length) {
+    const endSale = () => {
+      saleBlocks.forEach((node) => {
+        node.hidden = true;
+      });
+      compares.forEach((node) => {
+        node.hidden = true;
+      });
+    };
+    startCountdown(clocks, endsAt, endSale);
   }
 
   const url = (offer.checkoutURL || "").trim();
@@ -32,10 +55,37 @@ async function loadOffer() {
     document.querySelectorAll("[data-purchase]").forEach((node) => {
       node.href = url;
       if (node.hasAttribute("data-purchase-label")) {
-        node.textContent = `Buy for ${offer.price}`;
+        node.textContent = `Buy for ${payPrice}`;
       }
     });
   }
+}
+
+function startCountdown(nodes, endsAt, onEnd) {
+  const clocks = Array.isArray(nodes) ? nodes.filter(Boolean) : [nodes].filter(Boolean);
+  if (!clocks.length) return;
+  const tick = () => {
+    const left = endsAt - Date.now();
+    const pad = (n) => String(n).padStart(2, "0");
+    if (left <= 0) {
+      clocks.forEach((node) => {
+        node.textContent = "0d 00:00:00";
+      });
+      onEnd?.();
+      return;
+    }
+    const total = Math.floor(left / 1000);
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    const text = `${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+    clocks.forEach((node) => {
+      node.textContent = text;
+    });
+    window.setTimeout(tick, 1000);
+  };
+  tick();
 }
 
 function markNav() {

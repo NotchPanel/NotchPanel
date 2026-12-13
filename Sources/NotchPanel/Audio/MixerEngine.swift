@@ -34,7 +34,7 @@ final class MixerEngine: ObservableObject {
     }
 
     private let store = LevelStore()
-    private let audioQueue = DispatchQueue(label: "app.macsound.audio-control")
+    private let audioQueue = DispatchQueue(label: "app.notchpanel.audio-control")
     private var sessions: [String: TapSession] = [:]
     private var pending: Set<String> = []
     private var generations: [String: Int] = [:]
@@ -116,11 +116,33 @@ final class MixerEngine: ObservableObject {
         // SwiftUI can write the slider once as it appears, sometimes with
         // editing already flagged. Only a real drag should take over audio.
         guard dragging.contains(id), mouseIsDown else { return }
+        applyVolume(value, for: id)
+    }
+
+    /// Companion / plugins can set levels without a mouse drag.
+    func applyVolume(_ value: Float, for id: String) {
         guard let index = apps.firstIndex(where: { $0.id == id }) else { return }
         let clamped = min(max(value, 0), 1)
         apps[index].volume = clamped
         if clamped > 0.001 { apps[index].isMuted = false }
         store.set(volume: apps[index].volume, muted: apps[index].isMuted, for: id)
+        reconcile()
+    }
+
+    func applySystemVolume(_ value: Float) {
+        systemVolume = min(max(value, 0), 1)
+        if systemVolume > 0.001 { systemMuted = false }
+        guard let device = OutputDevice.current() else { return }
+        if systemVolume > 0.001, device.isMuted() { device.setMuted(false) }
+        device.setVolume(systemVolume)
+    }
+
+    func muteAllApps() {
+        for app in apps {
+            guard let index = apps.firstIndex(where: { $0.id == app.id }) else { continue }
+            apps[index].isMuted = true
+            store.set(volume: apps[index].volume, muted: true, for: app.id)
+        }
         reconcile()
     }
 
@@ -161,13 +183,25 @@ final class MixerEngine: ObservableObject {
             try LaunchAtLogin.setEnabled(enabled)
             launchesAtLogin = LaunchAtLogin.isEnabled
             if LaunchAtLogin.needsApproval {
-                notice = "macOS still needs you to approve MacSound in System Settings → General → Login Items."
+                notice = "macOS still needs you to approve NotchPanel in System Settings → General → Login Items."
+                NotchInboxStore.shared.post(
+                    kind: .system,
+                    title: "Login Items",
+                    body: notice ?? "",
+                    banner: true
+                )
             } else {
                 notice = nil
             }
         } catch {
             launchesAtLogin = LaunchAtLogin.isEnabled
-            notice = "Launch at login needs MacSound in the Applications folder. \(error.localizedDescription)"
+            notice = "Launch at login needs NotchPanel in the Applications folder. \(error.localizedDescription)"
+            NotchInboxStore.shared.post(
+                kind: .system,
+                title: "Login Items",
+                body: notice ?? "",
+                banner: true
+            )
         }
     }
 
@@ -314,13 +348,16 @@ final class MixerEngine: ObservableObject {
                     session.tap.setGain(current.isMuted ? 0 : current.volume)
                     self.sessions[id] = session
                     self.captureWarning = nil
+                    NotchInboxStore.shared.noteCaptureWarning(nil)
                 }
             } catch {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.pending.remove(id)
                     guard self.generations[id] == generation else { return }
-                    self.captureWarning = "\(error.localizedDescription) Allow MacSound under System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording Only."
+                    let message = "\(error.localizedDescription) Allow NotchPanel under System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording Only."
+                    self.captureWarning = message
+                    NotchInboxStore.shared.noteCaptureWarning(message)
                 }
             }
         }

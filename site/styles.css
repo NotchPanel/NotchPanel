@@ -264,6 +264,75 @@ button.lbtn { font-size: 15px; }
   font-weight: 600;
   letter-spacing: -0.02em;
 }
+.toggle--hero {
+  height: clamp(72px, 8vw, 96px);
+  min-width: clamp(200px, 22vw, 280px);
+  padding: 0 clamp(78px, 9vw, 104px) 0 clamp(22px, 2.4vw, 32px);
+}
+.toggle--hero i {
+  font-size: clamp(36px, 5vw, 56px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.toggle--hero::after {
+  height: clamp(58px, 6.4vw, 78px);
+  width: clamp(58px, 6.4vw, 78px);
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.price-pair--hero {
+  gap: clamp(10px, 1.4vw, 16px);
+}
+.price-was--hero {
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.6vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.hero-sale {
+  align-items: center;
+  color: var(--ink-2);
+  display: inline-flex;
+  flex-wrap: wrap;
+  font-size: 15px;
+  gap: 12px;
+  justify-content: center;
+  margin: 18px auto 0;
+}
+.hero-sale__badge {
+  background: var(--accent);
+  border-radius: 999px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 6px 12px;
+  text-transform: uppercase;
+}
+.hero-sale__off {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.hero-sale__count {
+  align-items: baseline;
+  display: inline-flex;
+  gap: 8px;
+}
+.hero-sale__label {
+  color: var(--muted);
+}
+.hero-sale__time {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
 .fs-sub {
   color: var(--muted);
   font-size: clamp(18px, 1.7vw, 21px);
@@ -639,21 +708,57 @@ button.lbtn { font-size: 15px; }
   margin: 0;
 }
 .dark__sub { color: #fff9; font-size: 17px; margin: 18px 0 0; max-width: 640px; }
-.coupon {
+.sale {
   align-items: center;
-  color: #ffffffd9;
   display: inline-flex;
-  font-size: 14px;
+  flex-wrap: wrap;
   gap: 10px;
-  margin: 22px 0 0;
+  justify-content: center;
+  margin: 0 0 18px;
 }
-.coupon code {
-  border: 1px solid #ffffff40;
+.sale__badge {
+  background: #fff;
   border-radius: 999px;
+  color: var(--dark);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 6px 12px;
+  text-transform: uppercase;
+}
+.sale__off {
   color: #fff;
   font-family: var(--font-mono);
-  letter-spacing: 0.08em;
-  padding: 4px 10px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+.price-pair {
+  align-items: center;
+  display: inline-flex;
+  gap: 12px;
+}
+.price-was {
+  color: #ffffff8a;
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.countdown {
+  align-items: baseline;
+  color: #ffffffd9;
+  display: inline-flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 10px;
+  justify-content: center;
+  margin: 22px 0 0;
+}
+.countdown__time {
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
 }
 .dark__btns {
   display: flex;
@@ -810,6 +915,11 @@ dialog form { display: flex; justify-content: flex-end; }
   .toggle--lg::after { height: 48px; right: 6px; top: 6px; width: 48px; }
   .toggle--lg.toggle--start { padding: 0 64px 0 20px; }
   .toggle--lg.toggle--start i { font-size: 26px; }
+  .toggle--hero { height: 72px; min-width: 200px; padding: 0 78px 0 22px; }
+  .toggle--hero i { font-size: 36px; }
+  .toggle--hero::after { height: 56px; width: 56px; }
+  .price-was--hero { font-size: 28px; }
+  .hero-sale { margin-top: 14px; }
   .ep__head { grid-template-columns: 1fr auto; }
   .ep__head span:nth-child(2) { display: none; }
   .ep__row { grid-template-columns: 1fr auto; }
