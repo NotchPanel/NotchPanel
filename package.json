@@ -1,6 +1,6 @@
 {
   "name": "@tufaylahmed/macsound",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Per-app volume mixer for macOS. A speaker in the notch, and a slider for every app that is playing.",
   "bin": {
     "macsound": "bin/macsound.js"

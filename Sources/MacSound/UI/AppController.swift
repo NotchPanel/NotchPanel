@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import QuartzCore
 import SwiftUI
 
 final class IslandPanel: NSPanel {
@@ -14,7 +15,8 @@ final class IslandPanel: NSPanel {
             defer: false
         )
         isFloatingPanel = true
-        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        let menu = NSWindow.Level.mainMenu.rawValue
+        level = NSWindow.Level(rawValue: menu + 3)
         backgroundColor = .clear
         isOpaque = false
         hasShadow = false
@@ -39,38 +41,224 @@ final class ClearHostingView<Content: View>: NSHostingView<Content> {
     }
 }
 
-/// Draws the black notch. The shape follows the view bounds, so it grows with the window.
+/// Black notch shelf. The window stays on the larger frame while this shape eases
+/// between the ear and the open island, so AppKit is not resizing on every tick.
+/// The path runs in the window server. This app is a menu-bar agent, so a main-thread
+/// display link stalls whenever SwiftUI lays out the mixer.
 @available(macOS 14.2, *)
 final class NotchEarChrome: NSView {
     /// True when the top edge sits on the bezel. False for the menu-bar status item.
     var flushTop = true {
-        didSet { needsDisplay = true; needsLayout = true }
+        didSet {
+            guard flushTop != oldValue else { return }
+            needsLayout = true
+        }
+    }
+
+    /// While a shelf animation is running, layout must not replace the shelf path.
+    private var shelfHeld = false
+    private var shelfToken = 0
+    private var shownShelf: NSRect = .zero
+    private let fillLayer = CAShapeLayer()
+    private let maskLayer = CAShapeLayer()
+    private var shelfDone: (() -> Void)?
+    private var shelfLink: CADisplayLink?
+    private var shelfFromRect: NSRect = .zero
+    private var shelfToRect: NSRect = .zero
+    private var shelfStartTime: CFTimeInterval = 0
+    private var shelfDuration: CFTimeInterval = 0.48
+    private var shelfEase: (CGFloat, CGFloat, CGFloat, CGFloat) = (0.22, 0.8, 0.2, 1)
+    private var trackHost = false
+    var shelfAnimationRunning: Bool { shelfHeld }
+
+    func holdShelfMask() {
+        shelfHeld = true
+    }
+
+    /// Keep the SwiftUI host at `rect` while the window grows, so the mixer is not
+    /// laid out in the same turn that starts the shelf animation.
+    func pinContent(to rect: NSRect) {
+        guard let host = subviews.first else { return }
+        host.autoresizingMask = []
+        host.frame = rect
+    }
+
+    func releaseContent() {
+        guard let host = subviews.first else { return }
+        host.autoresizingMask = [.width, .height]
+        host.frame = bounds
+    }
+
+    func syncShelfToBounds() {
+        endShelfAnimation()
+        shelfHeld = false
+        releaseContent()
+        needsLayout = true
+        layoutSubtreeIfNeeded()
     }
 
     override var isOpaque: Bool { false }
 
-    override func draw(_ dirtyRect: NSRect) {
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
-        context.clear(bounds)
-        context.addPath(NotchMetrics.earCGPath(in: bounds, yDown: false, flushTop: flushTop))
-        context.setFillColor(NSColor.black.cgColor)
-        context.fillPath()
-    }
-
     override func layout() {
         super.layout()
-        subviews.first?.frame = bounds
-        guard let layer else { return }
-        let mask = (layer.mask as? CAShapeLayer) ?? CAShapeLayer()
-        mask.frame = bounds
-        mask.path = NotchMetrics.earCGPath(in: bounds, yDown: layer.isGeometryFlipped, flushTop: flushTop)
-        layer.mask = mask
+        if !shelfHeld {
+            subviews.first?.frame = bounds
+        }
+        attachLayers()
+        guard !shelfHeld else { return }
+        applyShelf(bounds)
+    }
+
+    /// Eases the shelf between two local rects. The window frame stays put until the motion ends.
+    /// Each frame rebuilds the shelf path, so the corners stay round instead of collapsing
+    /// into a rectangle the way a path-to-path morph does.
+    func animateShelf(from localStart: NSRect?, to localEnd: NSRect, opening: Bool, reveal: (() -> Void)? = nil, completion: @escaping () -> Void) {
+        shelfLink?.invalidate()
+        shelfLink = nil
+        shelfToken += 1
+        shelfHeld = true
+        attachLayers()
+        shelfDone = completion
+        let startRect = localStart ?? (shownShelf.width > 1 ? shownShelf : localEnd)
+        guard layer != nil, startRect.width > 1, startRect.height > 1, localEnd.width > 1, localEnd.height > 1 else {
+            shelfHeld = false
+            shelfDone = nil
+            completion()
+            return
+        }
+
+        shelfFromRect = startRect
+        shelfToRect = localEnd
+        shelfStartTime = 0
+        // Short and decisive. On open, mount the mixer under the mask immediately
+        // so the controls appear with the shelf instead of after an empty black pane.
+        shelfDuration = opening ? 0.24 : 0.18
+        shelfEase = (0.2, 0.9, 0.2, 1)
+        trackHost = !opening
+        applyShelfRect(startRect)
+        pinContent(to: startRect)
+        if opening, let reveal {
+            trackHost = false
+            releaseContent()
+            DispatchQueue.main.async { reveal() }
+        }
+
+        let link = displayLink(target: self, selector: #selector(stepShelf(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        shelfLink = link
+    }
+
+    deinit {
+        shelfLink?.invalidate()
+    }
+
+    func cancelShelfAnimation() {
+        endShelfAnimation()
+        shelfHeld = false
+        trackHost = false
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        guard NotchMetrics.earCGPath(in: bounds, yDown: false, flushTop: flushTop).contains(local) else { return nil }
+        let path = fillLayer.presentation()?.path ?? fillLayer.path ?? NotchMetrics.earCGPath(in: bounds, yDown: false, flushTop: flushTop)
+        guard path.contains(local) else { return nil }
         return super.hitTest(point)
+    }
+
+    @objc private func stepShelf(_ link: CADisplayLink) {
+        guard link === shelfLink else {
+            link.invalidate()
+            return
+        }
+        if shelfStartTime == 0 { shelfStartTime = link.timestamp }
+        let raw = min(1, max(0, (link.timestamp - shelfStartTime) / shelfDuration))
+        let t = Self.unitBezier(raw, shelfEase.0, shelfEase.1, shelfEase.2, shelfEase.3)
+        let rect = raw >= 1 ? shelfToRect : Self.lerp(shelfFromRect, shelfToRect, t)
+        applyShelfRect(rect)
+        if trackHost { pinContent(to: rect) }
+        guard raw >= 1 else { return }
+        let done = shelfDone
+        shelfDone = nil
+        endShelfAnimation()
+        done?()
+    }
+
+    private func endShelfAnimation() {
+        shelfToken += 1
+        shelfLink?.invalidate()
+        shelfLink = nil
+        fillLayer.removeAnimation(forKey: "path")
+        maskLayer.removeAnimation(forKey: "path")
+    }
+
+    private static func lerp(_ a: NSRect, _ b: NSRect, _ t: CGFloat) -> NSRect {
+        NSRect(
+            x: a.minX + (b.minX - a.minX) * t,
+            y: a.minY + (b.minY - a.minY) * t,
+            width: a.width + (b.width - a.width) * t,
+            height: a.height + (b.height - a.height) * t
+        )
+    }
+
+    /// Cubic bezier with endpoints (0,0) and (1,1). `x` is clock progress; the result is eased progress.
+    private static func unitBezier(_ x: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) -> CGFloat {
+        if x <= 0 { return 0 }
+        if x >= 1 { return 1 }
+        var t = x
+        for _ in 0..<8 {
+            let estimate = sample(t, x1, x2)
+            let slope = sampleSlope(t, x1, x2)
+            if abs(estimate - x) < 0.0008 { break }
+            if abs(slope) < 0.0001 { break }
+            t = min(1, max(0, t - (estimate - x) / slope))
+        }
+        return sample(t, y1, y2)
+    }
+
+    private static func sample(_ t: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGFloat {
+        ((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t * t + 3 * a * t
+    }
+
+    private static func sampleSlope(_ t: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGFloat {
+        (3 * (1 - 3 * b + 3 * a) * t + 2 * (3 * b - 6 * a)) * t + 3 * a
+    }
+
+    private func attachLayers() {
+        wantsLayer = true
+        guard let layer else { return }
+        fillLayer.fillColor = NSColor.black.cgColor
+        fillLayer.zPosition = -1
+        if fillLayer.superlayer !== layer {
+            layer.insertSublayer(fillLayer, at: 0)
+        }
+        maskLayer.fillColor = NSColor.black.cgColor
+        if layer.mask !== maskLayer {
+            layer.mask = maskLayer
+        }
+        let scale = window?.backingScaleFactor ?? 2
+        fillLayer.contentsScale = scale
+        maskLayer.contentsScale = scale
+    }
+
+    private func applyShelf(_ rect: NSRect) {
+        applyShelfRect(rect)
+    }
+
+    private func applyShelfRect(_ rect: NSRect) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fillLayer.frame = bounds
+        fillLayer.path = NotchMetrics.earCGPath(in: rect, yDown: false, flushTop: flushTop)
+        maskLayer.frame = bounds
+        // The view layer's mask shares the view's coordinate space.
+        maskLayer.path = NotchMetrics.earCGPath(
+            in: rect,
+            yDown: layer?.isGeometryFlipped ?? false,
+            flushTop: flushTop
+        )
+        CATransaction.commit()
+        shownShelf = rect
     }
 }
 
@@ -86,11 +274,6 @@ final class AppController: NSObject {
     private var cancellable: Any?
     private var lastExpanded = false
     private var appliedFrame: NSRect = .zero
-    private var frameTimer: Timer?
-    private var animatingFrom: NSRect = .zero
-    private var animatingTo: NSRect = .zero
-    private var animatingStart: CFTimeInterval = 0
-    private var animatingDuration: CFTimeInterval = 0.48
 
     func start() {
         let host = ClearHostingView(rootView: NotchRootView(engine: engine))
@@ -138,7 +321,7 @@ final class AppController: NSObject {
     }
 
     func stop() {
-        frameTimer?.invalidate()
+        shapeView.cancelShelfAnimation()
         engine.stop()
         removeMonitors()
     }
@@ -181,7 +364,7 @@ final class AppController: NSObject {
         guard let notch else {
             shapeView.flushTop = false
             guard engine.isExpanded else {
-                frameTimer?.invalidate()
+                shapeView.cancelShelfAnimation()
                 islandPanel.orderOut(nil)
                 appliedFrame = .zero
                 return
@@ -202,8 +385,7 @@ final class AppController: NSObject {
     /// grows both ends outward from the island instead of stretching the speaker side.
     private func islandFrame(_ notch: NotchLocator.Notch) -> NSRect {
         let screen = notch.screen.frame
-        let collapsed = collapsedFrame(notch)
-        guard engine.isExpanded else { return collapsed }
+        guard engine.isExpanded else { return collapsedFrame(notch) }
 
         let width = NotchMetrics.expandedWidth + NotchMetrics.islandTopRadius * 2
         let height = min(contentHeight(), screen.height - 16)
@@ -230,44 +412,75 @@ final class AppController: NSObject {
 
     private func move(to frame: NSRect, animated: Bool) {
         guard frame != appliedFrame || !islandPanel.isVisible else { return }
-        let from = islandPanel.isVisible && appliedFrame != .zero ? islandPanel.frame : frame
+        let current = islandPanel.isVisible && appliedFrame != .zero ? islandPanel.frame : frame
+        let interrupting = shapeView.shelfAnimationRunning
         appliedFrame = frame
-        guard animated, from != frame, from.width > 1, from.height > 1 else {
-            frameTimer?.invalidate()
-            islandPanel.setFrame(frame, display: true)
-            shapeView.needsDisplay = true
+        guard animated, (current != frame || interrupting), current.width > 1, current.height > 1 else {
+            shapeView.cancelShelfAnimation()
+            IslandChrome.shared.shelfIdle = true
+            setPanelFrame(frame)
             return
         }
-        animatingFrom = from
-        animatingTo = frame
-        animatingStart = CACurrentMediaTime()
-        animatingDuration = abs(frame.height - from.height) > NotchMetrics.lip ? 0.48 : 0.28
-        frameTimer?.invalidate()
-        let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] timer in
-            MainActor.assumeIsolated {
-                self?.stepFrame(timer)
+
+        // Keep the window on the larger of the two rects for the whole motion so the
+        // shelf is never clipped, and so the window server is not resized every frame.
+        // Screen updates stay held until the mask animation is attached, so the resize
+        // itself is not a visible pop.
+        islandPanel.disableScreenUpdatesUntilFlush()
+        let stage = stageFrame(current, frame)
+        let frameChanged = islandPanel.frame != stage
+        if frameChanged {
+            shapeView.holdShelfMask()
+            shapeView.pinContent(to: shapeView.bounds)
+            setPanelFrame(stage)
+        }
+        let end = localRect(of: frame, in: islandPanel.frame)
+        let start: NSRect? = interrupting && !frameChanged ? nil : localRect(of: current, in: islandPanel.frame)
+        if frameChanged, let start {
+            // The host was pinned in the old window. Put it back on the ear inside the stage.
+            shapeView.pinContent(to: start)
+        }
+        let opening = frame.height >= stage.height - 0.5 && frame.width >= stage.width - 8
+        // The mixer leaves the tree before the shelf steps, so those steps only move the ear.
+        shapeView.layoutSubtreeIfNeeded()
+        IslandChrome.shared.shelfIdle = false
+        IslandChrome.shared.shelfReady = false
+        shapeView.animateShelf(from: start, to: end, opening: opening, reveal: opening ? {
+            IslandChrome.shared.shelfReady = true
+        } : nil) { [weak self] in
+            guard let self, self.appliedFrame == frame else { return }
+            self.islandPanel.disableScreenUpdatesUntilFlush()
+            if self.islandPanel.frame != frame {
+                self.setPanelFrame(frame)
             }
+            self.shapeView.syncShelfToBounds()
+            IslandChrome.shared.shelfIdle = true
         }
-        frameTimer = timer
-        RunLoop.main.add(timer, forMode: .common)
     }
 
-    private func stepFrame(_ timer: Timer) {
-        let raw = min(1, (CACurrentMediaTime() - animatingStart) / animatingDuration)
-        let t = raw * raw * (3 - 2 * raw)
-        islandPanel.setFrame(Self.lerp(animatingFrom, animatingTo, t), display: true)
-        shapeView.needsLayout = true
+    /// One resize, drawn once. Implicit Core Animation on the window frame is disabled
+    /// so it cannot fight the shelf animation.
+    private func setPanelFrame(_ frame: NSRect) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        islandPanel.setFrame(frame, display: false)
+        CATransaction.commit()
         shapeView.needsDisplay = true
-        if raw >= 1 {
-            timer.invalidate()
-            if frameTimer === timer { frameTimer = nil }
-            islandPanel.setFrame(animatingTo, display: true)
-        }
+        shapeView.layoutSubtreeIfNeeded()
     }
 
-    private static func lerp(_ a: NSRect, _ b: NSRect, _ t: Double) -> NSRect {
-        let mix = { (u: CGFloat, v: CGFloat) in u + (v - u) * t }
-        return NSRect(x: mix(a.origin.x, b.origin.x), y: mix(a.origin.y, b.origin.y), width: mix(a.width, b.width), height: mix(a.height, b.height))
+    private func stageFrame(_ a: NSRect, _ b: NSRect) -> NSRect {
+        if abs(a.height - b.height) > 0.5 { return a.height > b.height ? a : b }
+        return a.width >= b.width ? a : b
+    }
+
+    private func localRect(of screenRect: NSRect, in windowFrame: NSRect) -> NSRect {
+        NSRect(
+            x: screenRect.minX - windowFrame.minX,
+            y: screenRect.minY - windowFrame.minY,
+            width: screenRect.width,
+            height: screenRect.height
+        )
     }
 
     private func statusFrame(width: CGFloat, height: CGFloat) -> NSRect {

@@ -111,11 +111,16 @@ enum NotchMetrics {
 final class IslandChrome: ObservableObject {
     static let shared = IslandChrome()
     @Published var infoOpen = false
+    /// False while the shelf is moving, so the ear padding can settle with the frame.
+    @Published var shelfIdle = true
+    /// Becomes true early in the open so the mixer fades in with the shelf, not after it.
+    @Published var shelfReady = false
 }
 
 @available(macOS 14.2, *)
 struct NotchRootView: View {
     @ObservedObject var engine: MixerEngine
+    @ObservedObject private var chrome = IslandChrome.shared
     @State private var reveal = false
     @State private var holdContent = false
 
@@ -123,7 +128,7 @@ struct NotchRootView: View {
         VStack(spacing: 0) {
             NotchEarView(engine: engine)
                 .frame(height: NotchMetrics.lip)
-            if engine.isExpanded || holdContent {
+            if holdContent && engine.isExpanded {
                 IslandView(engine: engine)
                     .opacity(reveal ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -136,21 +141,28 @@ struct NotchRootView: View {
         .onChange(of: engine.isExpanded) { _, open in
             syncReveal(open, animate: true)
         }
+        .onChange(of: chrome.shelfIdle) { _, idle in
+            guard idle, engine.isExpanded, !holdContent else { return }
+            holdContent = true
+            reveal = true
+        }
+        .onChange(of: chrome.shelfReady) { _, ready in
+            guard ready, engine.isExpanded else { return }
+            holdContent = true
+            reveal = true
+        }
     }
 
-    /// Controls fade in after the notch has started growing, and fade out as it shrinks.
+    /// The mixer mounts as the shelf starts opening and fades in under the mask.
+    /// Closing drops it immediately so the shrink does not lay the sliders out each frame.
     private func syncReveal(_ open: Bool, animate: Bool) {
         if open {
-            holdContent = true
             if animate {
-                withAnimation(.easeOut(duration: 0.26).delay(0.1)) { reveal = true }
+                reveal = false
+                holdContent = false
             } else {
+                holdContent = true
                 reveal = true
-            }
-        } else if animate {
-            withAnimation(.easeOut(duration: 0.1)) { reveal = false }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-                if !engine.isExpanded { holdContent = false }
             }
         } else {
             reveal = false
@@ -476,6 +488,7 @@ struct IslandView: View {
 @available(macOS 14.2, *)
 struct NotchEarView: View {
     @ObservedObject var engine: MixerEngine
+    @ObservedObject private var chrome = IslandChrome.shared
     @State private var hovering = false
 
     var body: some View {
@@ -490,7 +503,8 @@ struct NotchEarView: View {
                     .padding(.trailing, 4)
                     .frame(width: NotchMetrics.earVisible)
             }
-            .padding(.trailing, engine.isExpanded ? NotchMetrics.contentInset : NotchMetrics.notchTopRadius)
+            .padding(.trailing, engine.isExpanded && chrome.shelfIdle ? NotchMetrics.contentInset : NotchMetrics.notchTopRadius)
+            .animation(.easeOut(duration: 0.12), value: chrome.shelfIdle)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }

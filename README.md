@@ -64,7 +64,7 @@ Requires macOS 14.4 or later. The published build is for Apple silicon.
 
 ## <img src="docs/icons/apple-mark.svg" width="26" valign="middle" alt=""> Install
 
-Download [MacSound 1.1.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` into the Applications folder.
+Download [MacSound 1.2.0](https://github.com/TufaylAhmed/MacSound/releases/latest), unzip it, and move `MacSound.app` into the Applications folder.
 
 Or install it with Homebrew. The first time, Homebrew asks you to trust the tap.
 
@@ -72,11 +72,17 @@ Or install it with Homebrew. The first time, Homebrew asks you to trust the tap.
 brew install --cask tufaylahmed/macsound/macsound
 ```
 
-Or install the command from GitHub Packages, then run it. That registry is npm. A GitHub token with `read:packages` is required. The zip and the Homebrew cask are not.
+Or install it from npm, then run it.
+
+```sh
+npm install -g @tufaylahmed/macsound
+macsound
+```
+
+The same installer is on GitHub Packages. That registry needs a GitHub token with `read:packages`. The zip, Homebrew, and the public npm package do not.
 
 ```sh
 npm install -g @tufaylahmed/macsound --registry https://npm.pkg.github.com
-macsound
 ```
 
 ## <img src="docs/icons/speaker.svg" width="26" valign="middle" alt=""> Using it
@@ -220,7 +226,7 @@ The app is an ordinary bundle, so it can be sold as a download.
 1. Join the Apple Developer Program and create a **Developer ID Application** certificate.
 2. Sign `dist/MacSound.app` with that certificate and notarize it with `notarytool`.
 3. Ship a disk image or zip. Sell it on [Polar](https://polar.sh). Lemon Squeezy closed new signups on 16 November 2026 and stops payment processing on 31 March 2027, so a new store cannot be opened there. Polar takes the payment, issues the license key, and shows both on its dashboard. Paddle Billing can take a payment, but it does not issue license keys, so the app cannot check a Paddle purchase by itself.
-4. The CausQ Polar organization already has a MacSound product at $29 with a license-key benefit, limited to 3 Macs. `LicenseCenter` has that organization id and benefit id. The checkout link is in `site/checkout.json`. Polar will not open the payment page until the CausQ organization finishes its details and payout account.
+4. The CausQ Polar organization already has a MacSound product at $19 once, with a license-key benefit limited to 3 Macs. Polar emails the key when the payment succeeds. Coupon code TA20 takes 20% off at checkout. `LicenseCenter` has that organization id and benefit id. The checkout link is in `site/checkout.json`. Polar will not open the payment page until the CausQ organization finishes its details and payout account.
 5. The first launch starts a 30-day trial on that Mac. Nothing is sent. After 30 days the mixer stops changing an app’s volume until a key for this organization is active. Activating a key sends the key and the Mac’s name to Polar, and the device shows on the benefit’s License Keys tab. The buyer gets the key from Polar’s customer portal after paying. While `organizationID` is empty, a key cannot be checked.
 
 A direct sale is the usual path for an audio utility. The Mac App Store can work too: the tap API is public, and the only privacy string is the one above. Review is stricter and updates are slower.
