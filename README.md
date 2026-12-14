@@ -75,15 +75,16 @@ brew install --cask tufaylahmed/notchpanel/notchpanel
 Or install it from npm, then run it.
 
 ```sh
-npm install -g @tufaylahmed/notchpanel
+npm install -g @notchpanel/notchpanel
 notchpanel
 ```
 
-The same installer is on GitHub Packages. That registry needs a GitHub token with `read:packages`. The zip, Homebrew, and the public npm package do not.
+Or without a global install:
 
 ```sh
-npm install -g @tufaylahmed/notchpanel --registry https://npm.pkg.github.com
+npx @notchpanel/notchpanel
 ```
+
 
 ## <img src="docs/icons/speaker.svg" width="26" valign="middle" alt=""> Using it
 

@@ -1,5 +1,5 @@
 {
-  "name": "@tufaylahmed/notchpanel",
+  "name": "@notchpanel/notchpanel",
   "version": "1.3.0",
   "description": "NotchPanel for macOS: per-app volume, clipboard, files, Share, and Companion from the notch.",
   "bin": {
@@ -12,7 +12,7 @@
     "LICENSE"
   ],
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
+    "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "os": [
@@ -21,13 +21,13 @@
   "cpu": [
     "arm64"
   ],
-  "author": "Tufail Ahmed Sheikh <59045955+TufaylAhmed@users.noreply.github.com>",
+  "author": "NotchPanel <support@notchpanel.com>",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/NotchPanel/NotchPanel.git"
   },
-  "homepage": "https://github.com/NotchPanel/NotchPanel#readme",
+  "homepage": "https://notchpanel.com",
   "bugs": {
     "url": "https://github.com/NotchPanel/NotchPanel/issues"
   },
