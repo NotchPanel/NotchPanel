@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Report this transfer · NotchPanel Safety</title>
+<link rel="icon" href="/media/icon.png?v=3"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+  body{margin:0;font:16px/1.5 "DM Sans",system-ui,sans-serif;color:#161616;background:#f1f1f1}
+  .wrap{max-width:640px;margin:0 auto;padding:40px 20px 72px}
+  a.brand{display:inline-flex;align-items:center;gap:10px;color:#161616;text-decoration:none;font-weight:700;margin-bottom:24px}
+  a.brand img{width:32px;height:32px;border-radius:8px}
+  .card{background:#fff;border-radius:16px;padding:28px 24px;border:1px solid #e5e5e5}
+  h1{font-size:1.75rem;letter-spacing:-0.03em;margin:0 0 8px}
+  .sub{color:#707070;margin:0 0 20px}
+  label{display:block;margin:16px 0 8px;font-size:13px;font-weight:600;color:#707070}
+  input,textarea,select{width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:12px;padding:12px 14px;font:inherit;background:#fff}
+  textarea{min-height:120px;resize:vertical}
+  button{margin-top:18px;border:0;border-radius:999px;padding:12px 22px;background:#3767ea;color:#fff;font:700 15px "DM Sans",system-ui,sans-serif;cursor:pointer}
+  button:disabled{opacity:.65;cursor:wait}
+  .chip{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:999px;background:#eef2fe;color:#3767ea;font-size:12px;font-weight:600}
+  .ok{color:#0b7a45;margin-top:14px}
+  .err{color:#b42318;margin-top:14px}
+  .muted{font-size:13px;color:#707070;margin-top:14px}
+  a{color:#3767ea}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/media/icon.png?v=3" alt=""/>NotchPanel Safety</a>
+    <div class="card">
+      <h1>Report this transfer</h1>
+      <p class="sub">Use this form if a NotchPanel share looks abusive, illegal, spammy, or unsafe. Reports go to NotchPanel support for review.</p>
+      <form id="form">
+        <label for="id">Transfer ID</label>
+        <input id="id" name="id" placeholder="Transfer id from your email or /t/… link" required/>
+        <div id="chip" class="chip" hidden></div>
+
+        <label for="contentType">Content type</label>
+        <select id="contentType" name="contentType">
+          <option value="transfer" selected>Transfer</option>
+          <option value="email">Share email</option>
+          <option value="other">Other</option>
+        </select>
+
+        <label for="reason">Why are you reporting?</label>
+        <select id="reason" name="reason" required>
+          <option value="illegal">Illegal content</option>
+          <option value="abuse">Harassment / abuse</option>
+          <option value="malware">Malware or phishing</option>
+          <option value="spam">Spam / unsolicited</option>
+          <option value="ip">Intellectual property concern</option>
+          <option value="other">Other</option>
+        </select>
+
+        <label for="details">Details</label>
+        <textarea id="details" name="details" placeholder="What happened? Include anything that helps us find and review the transfer." required></textarea>
+
+        <label for="email">Your email</label>
+        <input id="email" name="email" type="email" placeholder="you@example.com" required/>
+
+        <button type="submit">Submit report</button>
+        <p class="ok" id="msg" hidden></p>
+        <p class="err" id="err" hidden></p>
+        <p class="muted">False reports waste review time. For product help, visit <a href="/help">Help</a>. For how we protect files, see <a href="/legal/principles-of-content-protection">content protection</a>.</p>
+      </form>
+    </div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const nestedId = params.get('content.content_id') || params.get('content_id') || '';
+    const nestedType = params.get('content.customerSpecific.contentType') || params.get('contentType') || '';
+    const plain = params.get('id') || params.get('t') || '';
+    const idEl = document.getElementById('id');
+    const chip = document.getElementById('chip');
+    const typeEl = document.getElementById('contentType');
+    if (nestedId || plain) {
+      idEl.value = nestedId || plain;
+      chip.hidden = false;
+      chip.textContent = 'Transfer ' + (nestedId || plain);
+    }
+    if (nestedType) typeEl.value = nestedType;
+    document.getElementById('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = idEl.value.trim();
+      const reason = document.getElementById('reason').value;
+      const details = document.getElementById('details').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const contentType = typeEl.value;
+      const msg = document.getElementById('msg');
+      const err = document.getElementById('err');
+      msg.hidden = true; err.hidden = true;
+      if (!id || !details || !email) {
+        err.hidden = false;
+        err.textContent = 'Transfer ID, details, and email are required.';
+        return;
+      }
+      const cleanId = String(id).replace(/^.*\/t\//, '').replace(/[^a-zA-Z0-9]/g, '');
+      const subject = encodeURIComponent('Report NotchPanel transfer ' + cleanId);
+      const body = encodeURIComponent(
+        'Transfer ID: ' + cleanId +
+        '\nContent type: ' + contentType +
+        '\nReason: ' + reason +
+        '\nDetails: ' + details +
+        '\nReporter: ' + email +
+        '\nTransfer URL: https://notchpanel.com/t/' + cleanId
+      );
+      msg.hidden = false;
+      msg.textContent = 'Opening your email client to send the report to support@notchpanel.com…';
+      location.href = 'mailto:support@notchpanel.com?subject=' + subject + '&body=' + body;
+    });
+  </script>
+</body>
+</html>

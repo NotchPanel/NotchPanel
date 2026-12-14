@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Products · NotchPanel</title>
+  <meta name="description" content="Notch tools for Mac: mixer, clipboard, files, Share, Companion, and more—from the notch."/>
+  <meta name="theme-color" content="#000000"/>
+  <link rel="icon" href="/media/icon.png?v=3"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/explore.css"/>
+  <style>
+    .prod-hero { padding: 72px 0 40px; text-align: center; }
+    .prod-hero h1 {
+      margin: 0 auto 18px;
+      max-width: 16ch;
+      font-family: var(--font-serif);
+      font-size: clamp(2.6rem, 7vw, 4.4rem);
+      letter-spacing: -0.045em;
+      line-height: 1;
+    }
+    .prod-hero p { margin: 0 auto 28px; max-width: 42ch; color: rgba(255,255,255,0.75); }
+    .prod-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      padding: 24px 0 72px;
+    }
+    .prod-card {
+      display: block;
+      padding: 28px 24px;
+      border-radius: 22px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: inherit;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .prod-card:hover { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.2); text-decoration: none; }
+    .prod-card img {
+      width: 56px; height: 56px; border-radius: 14px; margin-bottom: 18px;
+    }
+    .prod-card h2 {
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+      letter-spacing: -0.03em;
+    }
+    .prod-card p { margin: 0; color: rgba(255,255,255,0.68); font-size: 14.5px; }
+    .prod-cta {
+      text-align: center;
+      padding: 48px 0 96px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+    }
+    .prod-cta h2 {
+      margin: 0 0 18px;
+      font-family: var(--font-serif);
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      letter-spacing: -0.04em;
+    }
+    @media (max-width: 720px) { .prod-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img src="/media/icon.png?v=3" width="28" height="28" alt=""/>
+      NotchPanel
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/explore/products">Products</a>
+      <a href="/#license">Pricing</a>
+      <a href="/explore#share">Features</a>
+      <a href="/help">Help</a>
+      <a href="https://github.com/NotchPanel/NotchPanel">Log in</a>
+      <a class="btn btn-light" href="/#hero">Sign up</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="prod-hero wrap">
+      <h1>Tools in the notch, by creatives, for Mac</h1>
+      <p>Simplify the bits around creative work—volume, clipboard, files, and temporary Share—so you can focus on what matters.</p>
+      <a class="btn btn-light" href="/#license">See plans</a>
+    </section>
+
+    <section class="wrap">
+      <div class="prod-grid">
+        <a class="prod-card" href="/#mixer">
+          <img src="/media/icon.png?v=3" alt=""/>
+          <h2>NotchPanel</h2>
+          <p>Per-app volume, mute, and meters from the Mac notch. The core mixer that stays out of the way until you need it.</p>
+        </a>
+        <a class="prod-card" href="/explore#share">
+          <img src="/media/logo.png?v=3" alt=""/>
+          <h2>Share</h2>
+          <p>Password-gated worldwide links with expiry and revoke. Send big files without leaving the shelf.</p>
+        </a>
+        <a class="prod-card" href="/explore#stories">
+          <img src="/media/logo-np.png" alt=""/>
+          <h2>Companion</h2>
+          <p>Control volume from your phone—public HTTPS relay or same Wi‑Fi. Audio stays on the Mac.</p>
+        </a>
+        <a class="prod-card" href="/#how">
+          <img src="/media/notch-open.jpg" alt=""/>
+          <h2>Clipboard &amp; Files</h2>
+          <p>History and a tray in the notch. Drag from Finder, drop into Share when you’re ready.</p>
+        </a>
+      </div>
+    </section>
+
+    <section class="prod-cta wrap">
+      <h2>Get started for free</h2>
+      <a class="btn btn-light" href="/#hero">Download NotchPanel</a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div>
+        <h4>Products</h4>
+        <a href="/explore/products">Overview</a>
+        <a href="/">NotchPanel</a>
+        <a href="/#license">Pricing</a>
+        <a href="/#hero">Download</a>
+      </div>
+      <div>
+        <h4>About Us</h4>
+        <a href="/explore">Company</a>
+        <a href="/explore/advertising">Advertising</a>
+        <a href="/legal/principles-of-content-protection">Content protection</a>
+      </div>
+      <div>
+        <h4>Resources</h4>
+        <a href="/help">Help Center</a>
+        <a href="/explore/accessibility">Accessibility</a>
+        <a href="/report">Report a transfer</a>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <a href="/explore">Explore</a>
+        <a href="/notifications">Notifications</a>
+        <a href="https://github.com/NotchPanel/NotchPanel">GitHub</a>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <div>©2026 NotchPanel</div>
+      <nav>
+        <a href="/legal/terms">Terms</a>
+        <a href="/legal/privacy">Privacy</a>
+        <a href="/legal/principles-of-content-protection">Content protection</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

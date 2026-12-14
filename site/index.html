@@ -5,30 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>NotchPanel — Notch tools for Mac</title>
   <meta name="description" content="NotchPanel is a Mac notch suite: per-app volume, clipboard, file tray, share links, and more. Thirty days free, then $9 once." />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#2563c6" />
   <meta property="og:title" content="NotchPanel — A volume for every app" />
   <meta property="og:description" content="Open the notch. Each app that is playing gets its own slider." />
-  <meta property="og:image" content="https://notchpanel.com/media/notch-open.jpg?v=1" />
+  <meta property="og:image" content="https://notchpanel.com/media/icon.png?v=3" />
   <meta property="og:url" content="https://notchpanel.com" />
-  <link rel="icon" href="media/icon.png" />
+  <link rel="icon" href="media/icon.png?v=3" />
+  <link rel="apple-touch-icon" href="media/apple-touch-icon.png?v=3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=25" />
 </head>
 <body>
   <a class="skip" href="#hero">Skip to the product</a>
 
   <div class="hdr-wrap">
     <header class="hdr">
-      <a class="logo" href="/notchpanel/">
-        <img src="media/icon.png" alt="" width="22" height="22" />
+      <a class="logo" href="/">
+        <img src="media/icon.png?v=3" alt="" width="28" height="28" />
         NotchPanel
       </a>
       <nav class="hdr-nav" aria-label="On this page">
         <a href="#mixer">Mixer</a>
         <a href="#how">How it works</a>
-        <a href="#reviews">Reviews</a>
+        <a href="/explore">Explore</a>
         <a href="#license">License</a>
       </nav>
       <div class="hdr-cta">
@@ -48,8 +49,10 @@
     <div id="hdr-mobile" class="hdr-mobile">
       <a href="#mixer">Mixer</a>
       <a href="#how">How it works</a>
-      <a href="#reviews">Reviews</a>
+      <a href="/explore">Explore</a>
+      <a href="/explore/products">Products</a>
       <a href="#license">License</a>
+      <a href="/help">Help</a>
       <div class="hdr-mobile-divider"></div>
       <a class="hdr-mobile-social" href="https://github.com/NotchPanel/NotchPanel">GitHub</a>
     </div>
@@ -61,7 +64,7 @@
       <div class="wrap hero__in">
         <h1 class="fs-title">
           <span class="fs-accent">Every</span>
-          <img class="title-mark" src="media/icon.png" alt="" />
+          <img class="title-mark" src="media/icon.png?v=3" alt="" />
           app<br />
           its own volume.
         </h1>
@@ -84,8 +87,8 @@
         <div class="command-wrap">
           <div class="command">
             <span class="command__prompt">$</span>
-            <code>brew install --cask tufaylahmed/notchpanel/notchpanel</code>
-            <button type="button" class="command__copy" data-copy="brew install --cask tufaylahmed/notchpanel/notchpanel" aria-label="Copy command">
+            <code>curl -L https://notchpanel.com/NotchPanel.zip -o NotchPanel.zip</code>
+            <button type="button" class="command__copy" data-copy="curl -L https://notchpanel.com/NotchPanel.zip -o NotchPanel.zip" aria-label="Copy command">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                 <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
                 <path d="M5 15V5a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" stroke-width="2"/>
@@ -98,7 +101,7 @@
           <a class="fs-ghost" href="#demo">See how it works ↓</a>
         </div>
         <figure class="demo" id="demo">
-          <img src="media/notchpanel-demo.webp?v=1" width="1316" height="832" alt="The NotchPanel notch opens to a volume slider for each app, then closes" decoding="async" fetchpriority="high" />
+          <img src="media/notchpanel-demo.webp?v=2" width="1316" height="832" alt="The NotchPanel notch opens to a volume slider for each app, then closes" decoding="async" fetchpriority="high" />
         </figure>
       </div>
     </section>
@@ -109,7 +112,7 @@
         <div class="ep ep--wide">
           <div class="ep__col">
             <div class="ep__group ep__head">
-              <span><img src="media/icon.png" alt="" width="22" height="22" />NotchPanel</span>
+              <span><img src="media/icon.png?v=3" alt="" width="22" height="22" />NotchPanel</span>
               <span>On this Mac</span>
               <span>Price</span>
             </div>
@@ -269,7 +272,7 @@
     <div class="ftr-top">
       <div class="ftr-brand-col">
         <p class="ftr-brand">NotchPanel is a per-app volume mixer for the Mac notch. Thirty days free, then one payment.</p>
-        <p class="ftr-copy">© 2026 Tufail Ahmed Sheikh</p>
+        <p class="ftr-copy">© 2026 NotchPanel</p>
       </div>
       <div class="ftr-cols">
         <div class="ftr-col">
@@ -280,9 +283,28 @@
           <a class="ftr-link" href="#license">License</a>
         </div>
         <div class="ftr-col">
-          <h4>Elsewhere</h4>
-          <a class="ftr-link" href="https://tufaylahmed.com/">tufaylahmed.com</a>
+          <h4>Explore</h4>
+          <a class="ftr-link" href="/explore">Company</a>
+          <a class="ftr-link" href="/explore/products">Products</a>
+          <a class="ftr-link" href="/explore/advertising">Advertising</a>
+          <a class="ftr-link" href="/explore/accessibility">Accessibility</a>
+          <a class="ftr-link" href="/help">Help Center</a>
           <a class="ftr-link" href="https://github.com/NotchPanel/NotchPanel">GitHub</a>
+          <a class="ftr-link" href="mailto:support@notchpanel.com">support@notchpanel.com</a>
+        </div>
+        <div class="ftr-col">
+          <h4>Legal</h4>
+          <a class="ftr-link" href="/legal/principles-of-content-protection">Content protection</a>
+          <a class="ftr-link" href="/legal/terms">Terms of Service</a>
+          <a class="ftr-link" href="/legal/privacy">Privacy &amp; cookies</a>
+          <a class="ftr-link" href="/legal/privacy-choices">Privacy choices</a>
+          <a class="ftr-link" href="/legal/takedown">Notice &amp; takedown</a>
+          <a class="ftr-link" href="/legal/disclosure">Responsible disclosure</a>
+          <a class="ftr-link" href="/legal/content-moderation">Content moderation</a>
+          <a class="ftr-link" href="/legal/advertising">Advertising terms</a>
+          <a class="ftr-link" href="/legal/law-enforcement">Law enforcement</a>
+          <a class="ftr-link" href="/legal/dsa-transparency">DSA transparency</a>
+          <a class="ftr-link" href="/legal/subprocessors">Sub-processors</a>
         </div>
       </div>
     </div>
@@ -297,31 +319,27 @@
     <h2 id="install-title">Three ways onto this Mac.</h2>
     <ol class="ways">
       <li>
-        <h3>Homebrew</h3>
-        <div class="command">
-          <span class="command__prompt">$</span>
-          <code>brew install --cask tufaylahmed/notchpanel/notchpanel</code>
-          <button type="button" class="command__copy" data-copy="brew install --cask tufaylahmed/notchpanel/notchpanel" aria-label="Copy command">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-              <path d="M5 15V5a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" stroke-width="2"/>
-            </svg>
-          </button>
-        </div>
+        <h3>Direct download</h3>
+        <a class="repo" href="/NotchPanel.zip?v=trial">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="2" d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14"/>
+          </svg>
+          <span>NotchPanel.zip</span>
+        </a>
+        <p class="fine">Unzip, then open NotchPanel. Right-click → Open the first time if macOS asks.</p>
       </li>
       <li>
-        <h3>npm</h3>
+        <h3>Terminal</h3>
         <div class="command">
           <span class="command__prompt">$</span>
-          <code>npm install -g @tufaylahmed/notchpanel --registry https://npm.pkg.github.com</code>
-          <button type="button" class="command__copy" data-copy="npm install -g @tufaylahmed/notchpanel --registry https://npm.pkg.github.com" aria-label="Copy command">
+          <code>curl -L https://notchpanel.com/NotchPanel.zip -o NotchPanel.zip && unzip -o NotchPanel.zip</code>
+          <button type="button" class="command__copy" data-copy="curl -L https://notchpanel.com/NotchPanel.zip -o NotchPanel.zip && unzip -o NotchPanel.zip" aria-label="Copy command">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
               <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
               <path d="M5 15V5a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" stroke-width="2"/>
             </svg>
           </button>
         </div>
-        <p class="fine">A GitHub token with read:packages is required.</p>
       </li>
       <li>
         <h3>GitHub</h3>
@@ -335,6 +353,6 @@
     </ol>
   </dialog>
 
-  <script type="module" src="app.js?v=12"></script>
+  <script type="module" src="app.js?v=13"></script>
 </body>
 </html>

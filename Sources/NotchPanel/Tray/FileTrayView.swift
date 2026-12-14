@@ -39,7 +39,10 @@ struct FileTrayView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
-            handleDrop(providers)
+            store.ingestProviders(providers)
+        }
+        .onChange(of: dropTargeted) { _, targeted in
+            if targeted { IslandChrome.shared.fileDragActive = true }
         }
         .overlay {
             if dropTargeted {
@@ -71,28 +74,6 @@ struct FileTrayView: View {
         .contentShape(Rectangle())
     }
 
-    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        var urls: [URL] = []
-        let group = DispatchGroup()
-        for provider in providers {
-            group.enter()
-            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-                defer { group.leave() }
-                if let data = item as? Data,
-                   let url = URL(dataRepresentation: data, relativeTo: nil) {
-                    urls.append(url)
-                } else if let url = item as? URL {
-                    urls.append(url)
-                } else if let string = item as? String, let url = URL(string: string) {
-                    urls.append(url)
-                }
-            }
-        }
-        group.notify(queue: .main) {
-            store.ingest(urls)
-        }
-        return true
-    }
 }
 
 @available(macOS 14.2, *)

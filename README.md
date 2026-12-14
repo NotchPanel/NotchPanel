@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" alt="NotchPanel icon: a white speaker on a black rounded square">
+  <img src="docs/icon.png" width="128" alt="NotchPanel icon: luminous glass notch panel">
 </p>
 
 <h1 align="center">NotchPanel</h1>
@@ -64,7 +64,7 @@ Requires macOS 14.4 or later. The published build is for Apple silicon.
 
 ## <img src="docs/icons/apple-mark.svg" width="26" valign="middle" alt=""> Install
 
-Download [NotchPanel 1.2.0](https://github.com/NotchPanel/NotchPanel/releases/latest), unzip it, and move `NotchPanel.app` into the Applications folder.
+Download [NotchPanel 1.3.0](https://github.com/NotchPanel/NotchPanel/releases/latest), unzip it, and move `NotchPanel.app` into the Applications folder.
 
 Or install it with Homebrew. The first time, Homebrew asks you to trust the tap.
 
@@ -167,7 +167,7 @@ The glass panel’s right edge lines up with the straight part of the bar, not t
 
 ### <img src="docs/icons/waveform.svg" width="22" valign="middle" alt=""> Icons
 
-The app icon is a white speaker on a black rounded square. `Scripts/make-icon.swift` draws it, and `Scripts/build-app.sh` turns that drawing into `AppIcon.icns`.
+The app icon is the Luminous Glass notch mark in `logo/`. `Scripts/build-app.sh` builds `AppIcon.icns` from `logo/AppIcon.png`.
 
 <p align="center">
   <img src="docs/icon.png" width="96" alt="NotchPanel app icon">
@@ -198,7 +198,7 @@ Sources/NotchPanel/
   UI/AppController.swift     notch placement, panels, click-outside
   UI/IslandView.swift        glass mixer and the notch speaker
 Scripts/build-app.sh         release build, icon, ad-hoc signature
-Scripts/make-icon.swift      the speaker icon
+logo/AppIcon.png           brand app icon (Luminous Glass UI)
 bin/notchpanel.js              npm installer for the GitHub release
 ```
 

@@ -55,6 +55,11 @@ final class NotchEarChrome: NSView {
         }
     }
 
+    /// Finder file drag entered the ear / island. Opens the shelf before a drop.
+    var onFileDragEntered: (() -> Void)?
+    /// Drag left the island or finished. Safe to clear drag chrome.
+    var onFileDragEnded: (() -> Void)?
+
     /// While a shelf animation is running, layout must not replace the shelf path.
     private var shelfHeld = false
     private var shelfToken = 0
@@ -69,7 +74,55 @@ final class NotchEarChrome: NSView {
     private var shelfDuration: CFTimeInterval = 0.48
     private var shelfEase: (CGFloat, CGFloat, CGFloat, CGFloat) = (0.22, 0.8, 0.2, 1)
     private var trackHost = false
+    private var registeredForFileDrag = false
     var shelfAnimationRunning: Bool { shelfHeld }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard !registeredForFileDrag else { return }
+        registerForDraggedTypes([.fileURL])
+        registeredForFileDrag = true
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard Self.pasteboardHasFiles(sender.draggingPasteboard) else { return [] }
+        onFileDragEntered?()
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard Self.pasteboardHasFiles(sender.draggingPasteboard) else { return [] }
+        onFileDragEntered?()
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        // Expanding the shelf can fire exited while the cursor is still over us.
+        // Clear on mouse-up / conclude instead.
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        Self.pasteboardHasFiles(sender.draggingPasteboard)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        // Fallback when the drop lands on chrome that SwiftUI did not claim (ear / volume).
+        let ok = FileTrayStore.shared.ingestPasteboard(sender.draggingPasteboard)
+        if ok {
+            IslandChrome.shared.activeModule = .files
+            onFileDragEntered?()
+        }
+        onFileDragEnded?()
+        return ok
+    }
+
+    override func concludeDragOperation(_ sender: NSDraggingInfo?) {
+        onFileDragEnded?()
+    }
+
+    private static func pasteboardHasFiles(_ pasteboard: NSPasteboard) -> Bool {
+        pasteboard.availableType(from: [.fileURL]) != nil
+    }
 
     func holdShelfMask() {
         shelfHeld = true
@@ -288,6 +341,12 @@ final class AppController: NSObject {
         shapeView.addSubview(host)
         islandPanel.contentView = shapeView
         islandPanel.hasShadow = false
+        shapeView.onFileDragEntered = { [weak self] in
+            self?.handleFileDragEntered()
+        }
+        shapeView.onFileDragEnded = { [weak self] in
+            self?.handleFileDragEnded()
+        }
 
         let engine = self.engine
         engine.objectWillChange
@@ -325,6 +384,13 @@ final class AppController: NSObject {
             .sink { [weak self] _ in
                 let module = IslandChrome.shared.activeModule
                 guard module == .share || module == .companion else { return }
+                self?.layout(animated: true)
+            }
+            .store(in: &cancellables)
+        CompanionRelay.shared.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard IslandChrome.shared.activeModule == .companion else { return }
                 self?.layout(animated: true)
             }
             .store(in: &cancellables)
@@ -366,8 +432,10 @@ final class AppController: NSObject {
             !(engine?.isExpanded ?? false)
         }
         LocalHub.shared.attach(engine: engine)
+        CompanionRelay.shared.attach(engine: engine)
         ClipboardStore.shared.start()
         FileTrayStore.shared.start()
+        CloudShare.shared.start()
         NotchInboxStore.shared.start()
         PluginStore.shared.start()
         NowPlayingStore.shared.start()
@@ -394,6 +462,7 @@ final class AppController: NSObject {
         PluginStore.shared.stop()
         NowPlayingStore.shared.stop()
         LocalHub.shared.stop()
+        CompanionRelay.shared.stop()
         removeMonitors()
     }
 
@@ -425,7 +494,9 @@ final class AppController: NSObject {
         let expanded = engine.isExpanded
         let expansionChanged = expanded != lastExpanded
         if !expanded { IslandChrome.shared.infoOpen = false }
-        placeIsland(notch, animated: animated && (expansionChanged || engine.isExpanded))
+        // Only animate open/close. Resizing between modules while expanded must not
+        // run the shrink shelf path — it pins the SwiftUI host and tucks the tab bar under the notch.
+        placeIsland(notch, animated: animated && expansionChanged)
 
         if expanded {
             installMonitors()
@@ -506,10 +577,18 @@ final class AppController: NSObject {
         case .media:
             return NotchMetrics.fixedModuleHeight(168, showsNotice: notice)
         case .share:
-            let count = max(FileTrayStore.shared.items.count + LocalHub.shared.shareLinks.count, 1)
-            return NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
+            // Header + Worldwide/LAN picker + password + emails + list/empty.
+            let count = max(
+                FileTrayStore.shared.items.count
+                    + CloudShare.shared.links.count
+                    + LocalHub.shared.shareLinks.count,
+                1
+            )
+            let list = NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
+            let shareChrome: CGFloat = 36 + 34 + 34 // mode picker + password + emails
+            return list + shareChrome
         case .companion:
-            return NotchMetrics.fixedModuleHeight(280, showsNotice: notice)
+            return NotchMetrics.fixedModuleHeight(380, showsNotice: notice)
         case .plugins:
             return NotchMetrics.moduleShelfHeight(
                 itemCount: max(PluginStore.shared.plugins.count, 1),
@@ -616,11 +695,23 @@ final class AppController: NSObject {
         statusItem = item
     }
 
+    private func handleFileDragEntered() {
+        IslandChrome.shared.fileDragActive = true
+        guard !engine.isExpanded else { return }
+        engine.isExpanded = true
+        layout(animated: true)
+    }
+
+    private func handleFileDragEnded() {
+        IslandChrome.shared.fileDragActive = false
+    }
+
     private func installMonitors() {
         if globalMonitor == nil {
             // Dismiss on mouse-up, not mouse-down. A Finder click that starts a
             // file drag must not close the shelf before the drop can land.
             globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { [weak self] _ in
+                self?.handleFileDragEnded()
                 self?.collapseIfOutside()
             }
         }
@@ -637,6 +728,7 @@ final class AppController: NSObject {
                     return nil
                 }
                 if event.type == .leftMouseUp {
+                    self.handleFileDragEnded()
                     self.collapseIfOutside()
                 }
                 return event
@@ -657,6 +749,8 @@ final class AppController: NSObject {
 
     private func collapseIfOutside() {
         guard engine.isExpanded else { return }
+        // Keep the shelf open while a file drag is still over the island.
+        if IslandChrome.shared.fileDragActive { return }
         let mouse = NSEvent.mouseLocation
         if islandPanel.isVisible, islandPanel.frame.contains(mouse) { return }
         // The help menu is its own window. A click inside it is not outside the mixer.

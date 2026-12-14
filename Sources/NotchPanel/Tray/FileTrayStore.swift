@@ -61,6 +61,42 @@ final class FileTrayStore: ObservableObject {
         )
     }
 
+    /// Shared by tray, share, and notch drag destinations.
+    @discardableResult
+    func ingestProviders(_ providers: [NSItemProvider]) -> Bool {
+        guard !providers.isEmpty else { return false }
+        var urls: [URL] = []
+        let group = DispatchGroup()
+        for provider in providers {
+            group.enter()
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                defer { group.leave() }
+                if let data = item as? Data,
+                   let url = URL(dataRepresentation: data, relativeTo: nil) {
+                    urls.append(url)
+                } else if let url = item as? URL {
+                    urls.append(url)
+                } else if let string = item as? String, let url = URL(string: string) {
+                    urls.append(url)
+                }
+            }
+        }
+        group.notify(queue: .main) { [weak self] in
+            self?.ingest(urls)
+        }
+        return true
+    }
+
+    func ingestPasteboard(_ pasteboard: NSPasteboard) -> Bool {
+        let options: [NSPasteboard.ReadingOptionKey: Any] = [
+            .urlReadingFileURLsOnly: true
+        ]
+        guard let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL],
+              !urls.isEmpty else { return false }
+        ingest(urls)
+        return true
+    }
+
     func open(_ item: TrayFile) {
         NSWorkspace.shared.open(fileURL(for: item))
     }

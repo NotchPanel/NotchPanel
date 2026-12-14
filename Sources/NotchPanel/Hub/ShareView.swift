@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 @available(macOS 14.2, *)
 struct ShareView: View {
@@ -8,8 +9,11 @@ struct ShareView: View {
     @ObservedObject private var tray = FileTrayStore.shared
     @State private var copiedID: String?
     @State private var password = ""
+    @State private var showPassword = false
+    @State private var emails = ""
     @State private var selectedID: String?
     @State private var mode: ShareMode = .worldwide
+    @State private var dropTargeted = false
 
     private enum ShareMode: String, CaseIterable {
         case worldwide = "Worldwide"
@@ -22,6 +26,7 @@ struct ShareView: View {
             modePicker
             if mode == .worldwide {
                 passwordRow
+                emailsRow
             }
             if tray.items.isEmpty && cloud.links.isEmpty && hub.shareLinks.isEmpty {
                 empty
@@ -58,7 +63,26 @@ struct ShareView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onAppear { hub.start() }
+        .onAppear {
+            hub.start()
+            tray.start()
+            cloud.start()
+        }
+        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+            tray.ingestProviders(providers)
+        }
+        .onChange(of: dropTargeted) { _, targeted in
+            if targeted { IslandChrome.shared.fileDragActive = true }
+        }
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                    .padding(.horizontal, NotchMetrics.contentInset)
+                    .padding(.vertical, 8)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private var header: some View {
@@ -70,8 +94,8 @@ struct ShareView: View {
             if cloud.busy {
                 ProgressView()
                     .controlSize(.small)
-            } else {
-                Text(mode == .lan ? (hub.isRunning ? "LAN on" : "Starting…") : "R2 cloud")
+            } else if mode == .lan {
+                Text(hub.isRunning ? "LAN on" : "Starting…")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -102,26 +126,53 @@ struct ShareView: View {
 
     private var passwordRow: some View {
         HStack(spacing: 8) {
-            SecureField("Password for link", text: $password)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
-                .font(.system(size: 12))
+            Group {
+                if showPassword {
+                    TextField("Password for link", text: $password)
+                } else {
+                    SecureField("Password for link", text: $password)
+                }
+            }
+            .textFieldStyle(.roundedBorder)
+            .controlSize(.small)
+            .font(.system(size: 12))
+
+            Button {
+                showPassword.toggle()
+            } label: {
+                Image(systemName: showPassword ? "eye.slash" : "eye")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(showPassword ? "Hide password" : "Show password")
         }
         .padding(.horizontal, NotchMetrics.contentInset)
-        .padding(.bottom, 8)
+        .padding(.bottom, 6)
+    }
+
+    private var emailsRow: some View {
+        TextField("Emails to notify (optional)", text: $emails)
+            .textFieldStyle(.roundedBorder)
+            .controlSize(.small)
+            .font(.system(size: 12))
+            .padding(.horizontal, NotchMetrics.contentInset)
+            .padding(.bottom, 8)
     }
 
     private var empty: some View {
         VStack(spacing: 6) {
-            Image(systemName: "link")
+            Image(systemName: dropTargeted ? "tray.and.arrow.down" : "link")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(.tertiary)
-            Text("No files to share")
+            Text(dropTargeted ? "Drop to share" : "No files to share")
                 .font(.system(size: 13, weight: .medium))
             Text(
                 mode == .worldwide
-                    ? "Drop files in Files, set a password, then send a worldwide link."
-                    : "Drop files in Files, then create a Wi‑Fi link for devices on your network."
+                    ? "Drop files here, set a password, add emails if you want, then Send."
+                    : "Drop files here, then create a Wi‑Fi link for devices on your network."
             )
             .font(.system(size: 11))
             .foregroundStyle(.secondary)
@@ -129,6 +180,7 @@ struct ShareView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, NotchMetrics.contentInset)
+        .contentShape(Rectangle())
     }
 
     private func sectionLabel(_ text: String) -> some View {
@@ -142,15 +194,23 @@ struct ShareView: View {
     }
 
     private func trayShareRow(_ item: TrayFile) -> some View {
-        HStack(spacing: 10) {
+        let hasCloud = mode == .worldwide && !cloud.links(forTrayItem: item).isEmpty
+        return HStack(spacing: 10) {
             Image(nsImage: tray.preview(for: item))
                 .resizable()
                 .aspectRatio(contentMode: .fill)
                 .frame(width: 40, height: 40)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            Text(item.displayName)
-                .font(.system(size: 13, weight: .medium))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.displayName)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                if hasCloud {
+                    Text("Shared worldwide")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+            }
             Spacer(minLength: 4)
             Button(mode == .worldwide ? "Send" : "Link") {
                 Task { await share(item) }
@@ -158,9 +218,30 @@ struct ShareView: View {
             .buttonStyle(.plain)
             .font(.system(size: 11, weight: .semibold))
             .disabled(cloud.busy || (mode == .worldwide && password.count < 4))
+            Button("Delete") {
+                Task { await deleteTrayItem(item) }
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+            .disabled(cloud.busy)
+            .help(
+                mode == .worldwide
+                    ? "Remove from tray and delete any worldwide share from cloud storage"
+                    : "Remove from tray"
+            )
         }
         .padding(.horizontal, NotchMetrics.contentInset)
         .frame(height: NotchMetrics.row)
+        .contextMenu {
+            Button(mode == .worldwide ? "Send" : "Link") {
+                Task { await share(item) }
+            }
+            .disabled(cloud.busy || (mode == .worldwide && password.count < 4))
+            Button("Delete", role: .destructive) {
+                Task { await deleteTrayItem(item) }
+            }
+        }
     }
 
     private func cloudLinkRow(_ link: CloudShareResult) -> some View {
@@ -185,9 +266,27 @@ struct ShareView: View {
             .buttonStyle(.plain)
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.secondary)
+            .disabled(cloud.busy)
+            Button("Delete") {
+                Task { await cloud.delete(link) }
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+            .help("Delete link and remove the file from cloud storage")
+            .disabled(cloud.busy)
         }
         .padding(.horizontal, NotchMetrics.contentInset)
         .frame(height: NotchMetrics.row)
+        .contextMenu {
+            Button("Copy link") {
+                cloud.copy(link)
+                flash(link.id)
+            }
+            Button("Delete", role: .destructive) {
+                Task { await cloud.delete(link) }
+            }
+        }
     }
 
     private func activeLinkRow(_ link: LocalHub.ShareLink) -> some View {
@@ -234,14 +333,34 @@ struct ShareView: View {
             }
             return
         }
-        if let result = await cloud.upload(fileURL: tray.fileURL(for: item), password: password, days: 7) {
+        if let result = await cloud.upload(
+            fileURL: tray.fileURL(for: item),
+            password: password,
+            days: 7,
+            emails: emails,
+            trayItemID: item.id
+        ) {
             cloud.copy(result)
             flash(result.id)
-            // Also copy a one-line hint with password for the sender’s clipboard convenience.
-            let combined = "\(result.url.absoluteString)\nPassword: \(password)"
+            var combined = "\(result.url.absoluteString)\nPassword: \(password)"
+            if !result.emailed.isEmpty {
+                combined += "\nEmailed: \(result.emailed.joined(separator: ", "))"
+            }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(combined, forType: .string)
         }
+    }
+
+    private func deleteTrayItem(_ item: TrayFile) async {
+        if mode == .worldwide {
+            await cloud.deleteLinks(forTrayItem: item)
+        }
+        if mode == .lan {
+            for link in hub.shareLinks where link.fileName == item.displayName {
+                hub.revokeShare(link.id)
+            }
+        }
+        tray.remove(item.id)
     }
 
     private func flash(_ id: String) {

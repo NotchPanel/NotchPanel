@@ -154,13 +154,15 @@ final class LocalHub: ObservableObject {
     }
 
     private func lanIPv4() -> String? {
-        var address: String?
+        var ranked: [(rank: Int, ip: String)] = []
         var ifaddr: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return nil }
         defer { freeifaddrs(first) }
         var ptr: UnsafeMutablePointer<ifaddrs>? = first
         while let iface = ptr {
             defer { ptr = iface.pointee.ifa_next }
+            let flags = Int32(iface.pointee.ifa_flags)
+            guard flags & IFF_UP != 0, flags & IFF_RUNNING != 0 else { continue }
             guard iface.pointee.ifa_addr.pointee.sa_family == UInt8(AF_INET) else { continue }
             let name = String(cString: iface.pointee.ifa_name)
             guard name.hasPrefix("en") || name.hasPrefix("bridge") else { continue }
@@ -175,11 +177,20 @@ final class LocalHub: ObservableObject {
                 NI_NUMERICHOST
             )
             let ip = String(cString: hostname)
-            if ip.hasPrefix("127.") { continue }
-            address = ip
-            break
+            if ip.hasPrefix("127.") || ip.hasPrefix("169.254.") { continue }
+            let rank: Int
+            if name == "en0" {
+                rank = 0
+            } else if name == "en1" {
+                rank = 1
+            } else if name.hasPrefix("en") {
+                rank = 2
+            } else {
+                rank = 3
+            }
+            ranked.append((rank, ip))
         }
-        return address
+        return ranked.sorted { $0.rank < $1.rank }.first?.ip
     }
 
     private func randomToken() -> String {

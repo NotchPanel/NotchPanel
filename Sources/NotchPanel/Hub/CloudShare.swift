@@ -1,11 +1,15 @@
 import AppKit
 import Foundation
 
-struct CloudShareResult: Equatable {
+struct CloudShareResult: Equatable, Codable, Identifiable {
     let id: String
     let url: URL
     let fileName: String
     let expiresAt: Date
+    var emailed: [String] = []
+    var emailErrors: [String] = []
+    /// Tray item that produced this share, when known.
+    var trayItemID: String? = nil
 }
 
 @available(macOS 14.2, *)
@@ -40,13 +44,37 @@ final class CloudShare: ObservableObject {
 
     @Published private(set) var lastError: String?
     @Published private(set) var busy = false
-    @Published var links: [CloudShareResult] = []
+    @Published private(set) var links: [CloudShareResult] = []
+
+    private var didLoad = false
+
+    private var supportURL: URL {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return root.appendingPathComponent("NotchPanel", isDirectory: true)
+            .appendingPathComponent("CloudShares", isDirectory: true)
+    }
+
+    private var indexURL: URL {
+        supportURL.appendingPathComponent("index.json")
+    }
 
     static func setEmbeddedSecret(_ value: String) {
         embeddedSecret = value
     }
 
-    func upload(fileURL: URL, password: String, days: Int = 7) async -> CloudShareResult? {
+    func start() {
+        guard !didLoad else { return }
+        didLoad = true
+        load()
+    }
+
+    func upload(
+        fileURL: URL,
+        password: String,
+        days: Int = 7,
+        emails: String = "",
+        trayItemID: String? = nil
+    ) async -> CloudShareResult? {
         busy = true
         lastError = nil
         defer { busy = false }
@@ -78,6 +106,10 @@ final class CloudShare: ObservableObject {
         append("Content-Disposition: form-data; name=\"password\"\r\n\r\n\(password)\r\n")
         append("--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"days\"\r\n\r\n\(days)\r\n")
+        if !emails.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            append("--\(boundary)\r\n")
+            append("Content-Disposition: form-data; name=\"emails\"\r\n\r\n\(emails)\r\n")
+        }
         append("--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\n")
         append("Content-Type: application/octet-stream\r\n\r\n")
@@ -100,12 +132,32 @@ final class CloudShare: ObservableObject {
                let urlString = json?["url"] as? String,
                let url = URL(string: urlString) {
                 let expires = (json?["expiresAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date().addingTimeInterval(TimeInterval(days * 86400))
-                let result = CloudShareResult(id: id, url: url, fileName: name, expiresAt: expires)
+                let emailed = json?["emailed"] as? [String] ?? []
+                let emailErrors = json?["emailErrors"] as? [String] ?? []
+                let result = CloudShareResult(
+                    id: id,
+                    url: url,
+                    fileName: name,
+                    expiresAt: expires,
+                    emailed: emailed,
+                    emailErrors: emailErrors,
+                    trayItemID: trayItemID
+                )
                 links.insert(result, at: 0)
+                save()
+                if !emailErrors.isEmpty {
+                    lastError = emailErrors.joined(separator: " · ")
+                }
+                let bodyText: String
+                if emailed.isEmpty {
+                    bodyText = url.absoluteString
+                } else {
+                    bodyText = "Emailed \(emailed.joined(separator: ", ")) · \(url.absoluteString)"
+                }
                 NotchInboxStore.shared.post(
                     kind: .system,
                     title: "Worldwide share ready",
-                    body: url.absoluteString,
+                    body: bodyText,
                     banner: true
                 )
                 return result
@@ -121,5 +173,93 @@ final class CloudShare: ObservableObject {
     func copy(_ result: CloudShareResult) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(result.url.absoluteString, forType: .string)
+    }
+
+    /// Cloud shares tied to a tray file (by id, then by file name).
+    func links(forTrayItem item: TrayFile) -> [CloudShareResult] {
+        let byID = links.filter { $0.trayItemID == item.id }
+        if !byID.isEmpty { return byID }
+        return links.filter { $0.fileName == item.displayName || $0.fileName == item.originalName }
+    }
+
+    /// Removes the share from this Mac and deletes the objects from R2.
+    func delete(_ result: CloudShareResult) async {
+        busy = true
+        lastError = nil
+        defer { busy = false }
+
+        let ok = await wipeRemote(result.id)
+        links.removeAll { $0.id == result.id }
+        save()
+        if ok {
+            NotchInboxStore.shared.post(
+                kind: .system,
+                title: "Worldwide share deleted",
+                body: result.fileName,
+                banner: false
+            )
+        }
+    }
+
+    /// Deletes every cloud share for a tray file, then returns whether R2 wipe succeeded for all.
+    @discardableResult
+    func deleteLinks(forTrayItem item: TrayFile) async -> Bool {
+        let targets = links(forTrayItem: item)
+        guard !targets.isEmpty else { return true }
+        busy = true
+        lastError = nil
+        defer { busy = false }
+
+        var allOK = true
+        for link in targets {
+            let ok = await wipeRemote(link.id)
+            if !ok { allOK = false }
+            links.removeAll { $0.id == link.id }
+        }
+        save()
+        return allOK
+    }
+
+    private func wipeRemote(_ id: String) async -> Bool {
+        let secret = Self.uploadSecret
+        guard !secret.isEmpty else {
+            lastError = "Share is not configured on this build."
+            return false
+        }
+
+        var request = URLRequest(url: Self.baseURL.appendingPathComponent("api/share/\(id)"))
+        request.httpMethod = "DELETE"
+        request.setValue(secret, forHTTPHeaderField: "x-notchpanel-upload")
+        request.timeoutInterval = 30
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if code >= 200, code < 300 { return true }
+            if code == 404 { return true }
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            lastError = (json?["error"] as? String) ?? "Delete failed (\(code))."
+            return false
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: indexURL),
+              let decoded = try? JSONDecoder().decode([CloudShareResult].self, from: data) else {
+            links = []
+            return
+        }
+        let now = Date()
+        links = decoded.filter { $0.expiresAt > now }
+        if links.count != decoded.count { save() }
+    }
+
+    private func save() {
+        try? FileManager.default.createDirectory(at: supportURL, withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(links) else { return }
+        try? data.write(to: indexURL, options: .atomic)
     }
 }

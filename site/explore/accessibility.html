@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Accessibility · NotchPanel</title>
+  <meta name="description" content="NotchPanel’s commitment to accessible Mac tools and share pages."/>
+  <meta name="theme-color" content="#000000"/>
+  <link rel="icon" href="/media/icon.png?v=3"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/explore.css"/>
+  <style>
+    .a11y { padding: 72px 0 96px; }
+    .a11y h1 {
+      margin: 0 0 12px;
+      font-family: var(--font-serif);
+      font-size: clamp(2.6rem, 7vw, 4.2rem);
+      letter-spacing: -0.045em;
+      line-height: 1;
+    }
+    .a11y .sub { margin: 0 0 40px; color: rgba(255,255,255,0.72); font-size: 1.15rem; }
+    .a11y h2 {
+      margin: 36px 0 12px;
+      font-size: 1.35rem;
+      letter-spacing: -0.02em;
+    }
+    .a11y p { margin: 0 0 14px; color: rgba(255,255,255,0.78); max-width: 62ch; }
+    .a11y .cta { margin-top: 40px; }
+  </style>
+</head>
+<body>
+  <a class="skip-inline" href="#main" style="position:absolute;left:-9999px">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img src="/media/icon.png?v=3" width="28" height="28" alt=""/>
+      NotchPanel
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/explore/products">Products</a>
+      <a href="/#license">Pricing</a>
+      <a href="/help">Help</a>
+      <a href="/explore/accessibility">Accessibility</a>
+      <a class="btn btn-light" href="/#hero">Sign up</a>
+    </nav>
+  </header>
+
+  <main id="main" class="a11y wrap-narrow">
+    <h1>Mission: Accessible</h1>
+    <p class="sub">Features designed with people in mind</p>
+
+    <h2>Our commitment</h2>
+    <p>NotchPanel should be usable by as many people as possible—whether you’re adjusting volume in the notch, opening a share link, or reading our legal pages.</p>
+    <p>We’re a small team, and accessibility is part of how we design: clear labels, keyboard-friendly controls where the platform allows, readable contrast on share unlock pages, and skip links on long marketing pages.</p>
+
+    <h2>Tools that work for all</h2>
+    <p>The Mac app follows system accessibility features where AppKit and SwiftUI expose them (VoiceOver labels, Dynamic Type–friendly text sizes in the shelf, high-contrast friendly chrome). Share unlock pages use large tap targets, visible focus, and plain-language instructions.</p>
+
+    <h2>Standards</h2>
+    <p>We aim to align public pages with WCAG 2.1 AA where practical. If something blocks you, we want to know.</p>
+
+    <h2>Help us help you</h2>
+    <p>If you hit an accessibility barrier on notchpanel.com, in Share, or in the Mac app, email us with the page or screen, your assistive technology if any, and what you expected to happen.</p>
+    <div class="cta">
+      <a class="btn btn-light" href="mailto:support@notchpanel.com?subject=Accessibility">Let’s chat</a>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div>
+        <h4>Products</h4>
+        <a href="/explore/products">Overview</a>
+        <a href="/">NotchPanel</a>
+        <a href="/#license">Pricing</a>
+      </div>
+      <div>
+        <h4>About Us</h4>
+        <a href="/explore">Company</a>
+        <a href="/explore/advertising">Advertising</a>
+      </div>
+      <div>
+        <h4>Resources</h4>
+        <a href="/help">Help Center</a>
+        <a href="/explore/accessibility">Accessibility</a>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <a href="/legal/terms">Terms</a>
+        <a href="/legal/privacy">Privacy</a>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <div>©2026 NotchPanel</div>
+      <nav>
+        <a href="/legal/terms">Terms</a>
+        <a href="/legal/privacy">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

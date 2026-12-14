@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum NotchMetrics {
     /// Reaches past the middle of the housing so the left edge stays behind the camera.
@@ -157,6 +158,14 @@ enum IslandModule: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Modules that keep a dropped Finder file.
+    var acceptsFileDrop: Bool {
+        switch self {
+        case .files, .share: return true
+        default: return false
+        }
+    }
+
     private static let defaultsKey = "islandModule"
 
     static var stored: IslandModule {
@@ -177,6 +186,8 @@ final class IslandChrome: ObservableObject {
     @Published var shelfIdle = true
     /// Becomes true early in the open so the mixer fades in with the shelf, not after it.
     @Published var shelfReady = false
+    /// True while a Finder file drag is over the island, so tabs can open under the cursor.
+    @Published var fileDragActive = false
     @Published var activeModule: IslandModule = IslandModule.stored {
         didSet {
             guard activeModule != oldValue else { return }
@@ -286,20 +297,47 @@ struct IslandView: View {
                     chrome.activeModule = module
                 } label: {
                     Image(systemName: module.symbol)
-                        .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                        .font(.system(size: 11, weight: selected ? .semibold : .medium))
                         .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .frame(height: 28)
                         .contentShape(Rectangle())
+                        .background {
+                            if chrome.fileDragActive, selected, module.acceptsFileDrop {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(Color.primary.opacity(0.12))
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .help(module.title)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityLabel(module.title)
+                // Dragging across tabs opens each module so the drop lands in the right section.
+                .onDrop(of: [.fileURL], isTargeted: moduleDropTarget(module)) { providers in
+                    guard module.acceptsFileDrop else { return false }
+                    chrome.activeModule = module
+                    return FileTrayStore.shared.ingestProviders(providers)
+                }
             }
         }
+        // Keep icons fully below the hardware notch / ear lip.
+        .padding(.top, 4)
         .padding(.horizontal, NotchMetrics.contentInset)
-        .frame(height: NotchMetrics.moduleSwitcher)
+        .frame(height: NotchMetrics.moduleSwitcher, alignment: .bottom)
+    }
+
+    private func moduleDropTarget(_ module: IslandModule) -> Binding<Bool> {
+        Binding(
+            get: { false },
+            set: { targeted in
+                guard targeted else { return }
+                chrome.fileDragActive = true
+                if chrome.activeModule != module {
+                    chrome.activeModule = module
+                }
+            }
+        )
     }
 
     private var mixerBody: some View {
@@ -608,6 +646,7 @@ struct NotchEarView: View {
     @ObservedObject var engine: MixerEngine
     @ObservedObject private var chrome = IslandChrome.shared
     @State private var hovering = false
+    @State private var fileDropTargeted = false
 
     var body: some View {
         Button(action: engine.toggleExpanded) {
@@ -628,6 +667,17 @@ struct NotchEarView: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        // Collapsed ear is a Finder drop target: open the shelf, then keep the file in Files.
+        .onDrop(of: [.fileURL], isTargeted: $fileDropTargeted) { providers in
+            chrome.activeModule = .files
+            if !engine.isExpanded { engine.isExpanded = true }
+            return FileTrayStore.shared.ingestProviders(providers)
+        }
+        .onChange(of: fileDropTargeted) { _, targeted in
+            guard targeted else { return }
+            chrome.fileDragActive = true
+            if !engine.isExpanded { engine.isExpanded = true }
+        }
         .accessibilityLabel("NotchPanel")
         .accessibilityHint("Shows a volume slider for each app that is playing")
         .contextMenu {

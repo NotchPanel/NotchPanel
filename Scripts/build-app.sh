@@ -25,9 +25,15 @@ elif [[ -f /tmp/notchpanel-upload-secret.txt ]]; then
   cp /tmp/notchpanel-upload-secret.txt "$APP/Contents/Resources/ShareSecret.txt"
 fi
 
-ICON_SRC="$(mktemp /tmp/notchpanel-icon.XXXXXX.png)"
-swiftc -framework AppKit -o /tmp/notchpanel-make-icon Scripts/make-icon.swift
-/tmp/notchpanel-make-icon "$ICON_SRC"
+# Brand icon from logo/ (Luminous Glass UI). Prefer logo/AppIcon.png, else logo/icon.png.
+ICON_SRC="logo/AppIcon.png"
+if [[ ! -f "$ICON_SRC" ]]; then
+  ICON_SRC="logo/icon.png"
+fi
+if [[ ! -f "$ICON_SRC" ]]; then
+  echo "Missing logo/AppIcon.png — place the NotchPanel logo under logo/" >&2
+  exit 1
+fi
 
 ICONSET="$(mktemp -d /tmp/notchpanel-iconset.XXXXXX)"
 mkdir -p "$ICONSET/AppIcon.iconset"
@@ -42,7 +48,7 @@ sips -z 512 512 "$ICON_SRC" --out "$ICONSET/AppIcon.iconset/icon_256x256@2x.png"
 sips -z 512 512 "$ICON_SRC" --out "$ICONSET/AppIcon.iconset/icon_512x512.png" >/dev/null
 sips -z 1024 1024 "$ICON_SRC" --out "$ICONSET/AppIcon.iconset/icon_512x512@2x.png" >/dev/null
 iconutil -c icns "$ICONSET/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
-rm -rf "$ICON_SRC" "$ICONSET"
+rm -rf "$ICONSET"
 
 # Ad-hoc signature so Gatekeeper can see a bundle. A Developer ID signature
 # is what you want before selling; see the README.
