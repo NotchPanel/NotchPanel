@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@source "./";
+@source "./components/**/*.{ts,tsx}";
+
+html {
+  scroll-behavior: smooth;
+}
+
+#np-pinfold-home,
+#np-fluid-footer {
+  width: 100%;
+}
+
+#np-fluid-footer {
+  background: #000;
+}

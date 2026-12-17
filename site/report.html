@@ -4,31 +4,87 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Report this transfer · NotchPanel Safety</title>
-<link rel="icon" href="/media/icon.png?v=3"/>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="icon" type="image/png" sizes="48x48" href="/media/favicon-48.png?v=7"/>
+ <link rel="icon" type="image/png" sizes="64x64" href="/media/favicon-64.png?v=7"/>
+ <link rel="icon" type="image/png" sizes="32x32" href="/media/favicon-32.png?v=7"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/legal-docs.css?v=6"/>
 <style>
-  body{margin:0;font:16px/1.5 "DM Sans",system-ui,sans-serif;color:#161616;background:#f1f1f1}
-  .wrap{max-width:640px;margin:0 auto;padding:40px 20px 72px}
-  a.brand{display:inline-flex;align-items:center;gap:10px;color:#161616;text-decoration:none;font-weight:700;margin-bottom:24px}
-  a.brand img{width:32px;height:32px;border-radius:8px}
-  .card{background:#fff;border-radius:16px;padding:28px 24px;border:1px solid #e5e5e5}
-  h1{font-size:1.75rem;letter-spacing:-0.03em;margin:0 0 8px}
-  .sub{color:#707070;margin:0 0 20px}
-  label{display:block;margin:16px 0 8px;font-size:13px;font-weight:600;color:#707070}
-  input,textarea,select{width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:12px;padding:12px 14px;font:inherit;background:#fff}
-  textarea{min-height:120px;resize:vertical}
-  button{margin-top:18px;border:0;border-radius:999px;padding:12px 22px;background:#3767ea;color:#fff;font:700 15px "DM Sans",system-ui,sans-serif;cursor:pointer}
-  button:disabled{opacity:.65;cursor:wait}
-  .chip{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:999px;background:#eef2fe;color:#3767ea;font-size:12px;font-weight:600}
-  .ok{color:#0b7a45;margin-top:14px}
-  .err{color:#b42318;margin-top:14px}
-  .muted{font-size:13px;color:#707070;margin-top:14px}
-  a{color:#3767ea}
+  .wrap { max-width: 640px; margin: 0 auto; padding: 40px 20px 72px; }
+  .card {
+    background: var(--panel);
+    border-radius: 16px;
+    padding: 28px 24px;
+    border: 1px solid var(--line);
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    letter-spacing: -0.03em;
+    margin: 0 0 8px;
+    color: #fff;
+  }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  label {
+    display: block;
+    margin: 16px 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  input, textarea, select {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font: inherit;
+    color: #fff;
+    background: #0a0a0a;
+  }
+  input::placeholder, textarea::placeholder { color: rgba(255, 255, 255, 0.35); }
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: rgba(126, 182, 255, 0.55);
+  }
+  select option { background: #141414; color: #fff; }
+  textarea { min-height: 120px; resize: vertical; }
+  button {
+    margin-top: 18px;
+    border: 0;
+    border-radius: 999px;
+    padding: 12px 22px;
+    background: #3767ea;
+    color: #fff;
+    font: 700 15px var(--font-sans);
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.65; cursor: wait; }
+  .chip {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(55, 103, 234, 0.18);
+    color: #7eb6ff;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .ok { color: #3dd68c; margin-top: 14px; }
+  .err { color: #ff7b72; margin-top: 14px; }
+  .muted { font-size: 13px; color: var(--muted); margin-top: 14px; }
 </style>
 </head>
 <body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/media/new-logo-with-text.png?v=2" height="32" alt="NotchPanel"/></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/help">Help</a>
+      <a href="/legal/terms">Legal</a>
+      <a href="/legal/takedown">Takedown</a>
+    </nav>
+  </header>
   <div class="wrap">
-    <a class="brand" href="/"><img src="/media/icon.png?v=3" alt=""/>NotchPanel Safety</a>
     <div class="card">
       <h1>Report this transfer</h1>
       <p class="sub">Use this form if a NotchPanel share looks abusive, illegal, spammy, or unsafe. Reports go to NotchPanel support for review.</p>
@@ -111,5 +167,7 @@
       location.href = 'mailto:support@notchpanel.com?subject=' + subject + '&body=' + body;
     });
   </script>
+  <script src="/analytics.js?v=3" defer></script>
+ <script src="/cookie-consent.js?v=2" defer></script>
 </body>
 </html>

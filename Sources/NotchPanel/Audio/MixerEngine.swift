@@ -21,7 +21,12 @@ final class MixerEngine: ObservableObject {
     @Published var outputName = "Output"
     @Published var systemVolume: Float = 1
     @Published var systemMuted = false
-    @Published var isExpanded = false
+    @Published var isExpanded = false {
+        didSet {
+            guard isExpanded != oldValue else { return }
+            updateMeterTimer()
+        }
+    }
     @Published var anchoredToNotch = true
     @Published var captureWarning: String?
     @Published var notice: String?
@@ -60,14 +65,31 @@ final class MixerEngine: ObservableObject {
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshApps() }
         }
-        meterTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 12.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pullMeters() }
+        // Let the system coalesce this wakeup with others.
+        refreshTimer?.tolerance = 0.5
+        updateMeterTimer()
+    }
+
+    /// Level meters only draw in the open shelf, so the 12 Hz timer runs only then.
+    private func updateMeterTimer() {
+        if isExpanded {
+            guard meterTimer == nil else { return }
+            let timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 12.0, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pullMeters() }
+            }
+            timer.tolerance = 0.02
+            meterTimer = timer
+        } else {
+            meterTimer?.invalidate()
+            meterTimer = nil
+            if !meters.isEmpty { meters = [:] }
         }
     }
 
     func stop() {
         refreshTimer?.invalidate()
         meterTimer?.invalidate()
+        meterTimer = nil
         removeListeners()
         let running = sessions
         sessions.removeAll()
@@ -246,6 +268,12 @@ final class MixerEngine: ObservableObject {
     }
 
     private func pullMeters() {
+        // Level bars only exist in the open Volume tab. Publishing them while the
+        // shelf is closed would re-render a view nobody can see, 12 times a second.
+        guard isExpanded, IslandChrome.shared.activeModule == .volume else {
+            if !meters.isEmpty { meters = [:] }
+            return
+        }
         var next: [String: Float] = [:]
         for app in apps {
             let peak = sessions[app.id]?.tap.blockPeak ?? 0

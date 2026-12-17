@@ -64,12 +64,12 @@ Requires macOS 14.4 or later. The published build is for Apple silicon.
 
 ## <img src="docs/icons/apple-mark.svg" width="26" valign="middle" alt=""> Install
 
-Download [NotchPanel 1.3.0](https://github.com/NotchPanel/NotchPanel/releases/latest), unzip it, and move `NotchPanel.app` into the Applications folder.
+Download [NotchPanel 1.4.0](https://github.com/NotchPanel/NotchPanel/releases/latest), unzip it, and move `NotchPanel.app` into the Applications folder.
 
-Or install it with Homebrew. The first time, Homebrew asks you to trust the tap.
+Or install it with Homebrew (first time: `brew trust notchpanel/notchpanel`):
 
 ```sh
-brew install --cask tufaylahmed/notchpanel/notchpanel
+brew install --cask notchpanel
 ```
 
 Or install it from npm, then run it.

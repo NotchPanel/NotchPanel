@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Polar license keys. The public customer-portal calls need no API token,
@@ -13,6 +14,11 @@ final class LicenseCenter: ObservableObject {
     static let organizationID = "ac1a6177-a39f-4215-80e3-1ada3ca9fdbb"
     /// NotchPanel license-key benefit. A key for another product is refused.
     static let benefitID = "d4665e42-bf41-45cc-aa2e-2822c9ed929c"
+
+    /// Worldwide Share storage for free / trial installs.
+    static let freeSharePoolBytes: Int64 = 10 * 1024 * 1024
+    /// Worldwide Share storage for a valid Polar license (shared across activations).
+    static let paidSharePoolBytes: Int64 = 2 * 1024 * 1024 * 1024
 
     @Published private(set) var hasKey = false
     @Published private(set) var maskedKey = ""
@@ -30,6 +36,7 @@ final class LicenseCenter: ObservableObject {
     private let instanceName = "licenseInstance"
     private let validName = "licenseValid"
     private static let trialName = "trialStarted"
+    private static let installIDName = "shareInstallID"
     private static let trialLength: TimeInterval = 30 * 24 * 60 * 60
     private static let endpoint = "https://api.polar.sh/v1/customer-portal/license-keys/"
 
@@ -39,6 +46,40 @@ final class LicenseCenter: ObservableObject {
         if trialSecondsLeft > 0 { return true }
         let key = UserDefaults.standard.string(forKey: "licenseKey") ?? ""
         return UserDefaults.standard.bool(forKey: "licenseValid") && !key.isEmpty
+    }
+
+    /// True only with an activated Polar key (not trial).
+    static var isLicensed: Bool {
+        let key = UserDefaults.standard.string(forKey: "licenseKey") ?? ""
+        return UserDefaults.standard.bool(forKey: "licenseValid") && !key.isEmpty
+    }
+
+    /// `free` or `paid` for worldwide Share quotas.
+    static var shareTier: String { isLicensed ? "paid" : "free" }
+
+    static var sharePoolBytes: Int64 {
+        isLicensed ? paidSharePoolBytes : freeSharePoolBytes
+    }
+
+    /// Max single upload: free is 10 MB; paid may use the full remaining pool (up to 2 GB).
+    static var shareMaxFileBytes: Int64 { sharePoolBytes }
+
+    /// Stable account id for Worker quota: license fingerprint when paid, else install UUID.
+    static var shareAccountId: String {
+        if isLicensed,
+           let key = UserDefaults.standard.string(forKey: "licenseKey")?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !key.isEmpty {
+            let digest = SHA256.hash(data: Data(key.utf8))
+            let hex = digest.map { String(format: "%02x", $0) }.joined()
+            return "lic-" + String(hex.prefix(40))
+        }
+        let defaults = UserDefaults.standard
+        if let existing = defaults.string(forKey: installIDName), existing.count >= 8 {
+            return existing
+        }
+        let fresh = "dev-" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        defaults.set(fresh, forKey: installIDName)
+        return fresh
     }
 
     private init() {

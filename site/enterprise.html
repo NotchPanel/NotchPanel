@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Enterprise · NotchPanel</title>
+<meta name="description" content="Contact NotchPanel sales for volume licensing, admin controls, and enterprise Share."/>
+<link rel="icon" type="image/png" sizes="48x48" href="/media/favicon-48.png?v=7"/>
+ <link rel="icon" type="image/png" sizes="64x64" href="/media/favicon-64.png?v=7"/>
+ <link rel="icon" type="image/png" sizes="32x32" href="/media/favicon-32.png?v=7"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/legal-docs.css?v=6"/>
+<style>
+ .ent-form {
+ display: grid;
+ gap: 14px;
+ margin: 28px 0 8px;
+ max-width: 560px;
+ }
+ .ent-form label {
+ display: grid;
+ gap: 6px;
+ font-size: 14px;
+ font-weight: 600;
+ color: rgba(255,255,255,0.88);
+ }
+ .ent-form input,
+ .ent-form select,
+ .ent-form textarea {
+ font: inherit;
+ font-weight: 400;
+ color: #fff;
+ border: 1px solid rgba(255,255,255,0.1);
+ border-radius: 10px;
+ padding: 12px 14px;
+ background: #141414;
+ }
+ .ent-form input::placeholder,
+ .ent-form textarea::placeholder { color: rgba(255,255,255,0.35); }
+ .ent-form select option { background: #141414; color: #fff; }
+ .ent-form textarea { min-height: 120px; resize: vertical; }
+ .ent-form .hint { font-weight: 400; color: rgba(255,255,255,0.5); font-size: 13px; }
+ .ent-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px; }
+ .ent-actions .btn {
+ border: 0;
+ cursor: pointer;
+ font: inherit;
+ font-weight: 600;
+ min-width: 140px;
+ }
+ .ent-actions .btn:disabled {
+ opacity: 0.55;
+ cursor: wait;
+ }
+ .ent-note.is-ok { color: rgba(120, 220, 160, 0.95); border-color: rgba(120, 220, 160, 0.25); }
+ .ent-note.is-err { color: rgba(255, 160, 140, 0.95); border-color: rgba(255, 120, 100, 0.3); }
+ .ent-note {
+ margin-top: 18px;
+ padding: 14px 16px;
+ border-radius: 12px;
+ background: #141414;
+ border: 1px solid rgba(255,255,255,0.08);
+ color: rgba(255,255,255,0.55);
+ font-size: 14px;
+ }
+ .ent-list { margin: 18px 0 0; padding-left: 1.2em; color: rgba(255,255,255,0.55); }
+ .ent-list li { margin: 6px 0; }
+</style>
+</head>
+<body>
+ <header class="topbar">
+ <a class="brand" href="/"><img src="/media/new-logo-with-text.png?v=2" height="32" alt="NotchPanel"/></a>
+ <nav class="nav" aria-label="Primary">
+ <a href="/">Products</a>
+ <a href="/#plans">Plans</a>
+ <a href="/help">Help</a>
+ <a href="/legal/terms">Legal</a>
+ <a class="btn" href="/#hero">Install free</a>
+ </nav>
+ </header>
+
+ <div class="shell" style="grid-template-columns:1fr">
+ <article class="article" style="max-width:760px;margin:0 auto">
+ <h1>Enterprise</h1>
+ <p class="intro">Volume licensing, rollout help, and Share limits sized for teams. Tell us what you need - we’ll get back to you.</p>
+
+ <ul class="ent-list">
+ <li>Multi-seat licenses beyond the personal 3-Mac key</li>
+ <li>Larger worldwide Share pools for your org</li>
+ <li>Onboarding help for IT / Mac fleets</li>
+ <li>Invoice / PO-friendly purchasing when needed</li>
+ </ul>
+
+ <form class="ent-form" id="enterprise-form" novalidate>
+ <label>
+ Work email
+ <input type="email" name="email" required autocomplete="email" placeholder="you@company.com"/>
+ </label>
+ <label>
+ Name
+ <input type="text" name="name" required autocomplete="name" placeholder="Your name"/>
+ </label>
+ <label>
+ Company
+ <input type="text" name="company" required autocomplete="organization" placeholder="Company name"/>
+ </label>
+ <label>
+ Approximate seats
+ <select name="seats" required>
+ <option value="" disabled selected>Select a range</option>
+ <option value="5-20">5-20</option>
+ <option value="21-50">21-50</option>
+ <option value="51-200">51-200</option>
+ <option value="200+">200+</option>
+ </select>
+ </label>
+ <label>
+ What do you need?
+ <span class="hint">Share storage, mixer rollout, invoice, timeline - whatever helps.</span>
+ <textarea name="message" required maxlength="4000" placeholder="Briefly describe your use case"></textarea>
+ </label>
+ <div class="ent-actions">
+ <button type="submit" class="btn" id="enterprise-submit">Send request</button>
+ <a href="mailto:sales@notchpanel.com">Or email sales@notchpanel.com</a>
+ </div>
+ </form>
+
+ <p class="ent-note" id="enterprise-status" hidden role="status" aria-live="polite"></p>
+ <p class="ent-note">We read every request and reply from sales@notchpanel.com. No automated quote - just a human follow-up.</p>
+ </article>
+ </div>
+
+ <footer class="site-footer">
+ <div class="f-wrap">
+ <div class="f-grid">
+ <div>
+ <h4>Products</h4>
+ <a href="/">Overview</a>
+ <a href="/">NotchPanel</a>
+ <a href="/#plans">Plans</a>
+ </div>
+ <div>
+ <h4>Support</h4>
+ <a href="/help">Help Center</a>
+ <a href="mailto:support@notchpanel.com">support@notchpanel.com</a>
+ <a href="mailto:sales@notchpanel.com">sales@notchpanel.com</a>
+ </div>
+ <div>
+ <h4>Legal</h4>
+ <a href="/legal/terms">Terms</a>
+ <a href="/legal/privacy">Privacy</a>
+ </div>
+ </div>
+ <p class="f-copy">© 2026 NotchPanel</p>
+ </div>
+ </footer>
+
+ <script>
+ const form = document.getElementById("enterprise-form");
+ const status = document.getElementById("enterprise-status");
+ const submitBtn = document.getElementById("enterprise-submit");
+ form?.addEventListener("submit", async (event) => {
+ event.preventDefault();
+ if (!form.reportValidity()) return;
+
+ const data = new FormData(form);
+ const payload = {
+ email: String(data.get("email") || "").trim(),
+ name: String(data.get("name") || "").trim(),
+ company: String(data.get("company") || "").trim(),
+ seats: String(data.get("seats") || "").trim(),
+ message: String(data.get("message") || "").trim(),
+ };
+
+ status.hidden = false;
+ status.classList.remove("is-ok", "is-err");
+ status.textContent = "Sending…";
+ submitBtn.disabled = true;
+ submitBtn.textContent = "Sending…";
+
+ try {
+ const res = await fetch("/api/enterprise", {
+ method: "POST",
+ headers: { "content-type": "application/json" },
+ body: JSON.stringify(payload),
+ });
+ const out = await res.json().catch(() => ({}));
+ if (!res.ok) {
+ throw new Error(out.error || `Send failed (${res.status})`);
+ }
+ status.classList.add("is-ok");
+ status.textContent =
+ "Sent. We’ll reply from sales@notchpanel.com - check your inbox for a confirmation.";
+ form.reset();
+ submitBtn.textContent = "Send request";
+ } catch (err) {
+ status.classList.add("is-err");
+ status.textContent =
+ (err && err.message ? err.message : "Could not send") +
+ " - you can also email sales@notchpanel.com directly.";
+ submitBtn.textContent = "Send request";
+ } finally {
+ submitBtn.disabled = false;
+ }
+ });
+ </script>
+ <script src="/analytics.js?v=3" defer></script>
+ <script src="/cookie-consent.js?v=2" defer></script>
+</body>
+</html>

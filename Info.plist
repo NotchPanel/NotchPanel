@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>NotchPanel</string>
 	<key>CFBundleExecutable</key>
 	<string>NotchPanel</string>
 	<key>CFBundleIconFile</key>
@@ -14,23 +16,21 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>NotchPanel</string>
-	<key>CFBundleDisplayName</key>
-	<string>NotchPanel</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.2.0</string>
+	<string>1.4.0</string>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>4</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.4</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>NotchPanel listens to each app’s audio so you can turn that app down or mute it without changing the others.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>NotchPanel listens to each app’s audio so you can turn that app down or mute it without changing the others.</string>
 </dict>
 </plist>

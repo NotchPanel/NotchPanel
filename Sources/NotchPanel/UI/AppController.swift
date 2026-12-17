@@ -66,6 +66,36 @@ final class NotchEarChrome: NSView {
     private var shownShelf: NSRect = .zero
     private let fillLayer = CAShapeLayer()
     private let maskLayer = CAShapeLayer()
+    /// Hairline along the open shelf edge. Gives the glass a defined rim.
+    private let rimLayer = CAShapeLayer()
+    private let rimMask: CALayer = {
+        let layer = CALayer()
+        layer.backgroundColor = NSColor.black.cgColor
+        return layer
+    }()
+    /// Blurs the desktop behind the open shelf. Hidden while collapsed so the ear stays
+    /// solid black like the hardware notch.
+    private let glassView: NSVisualEffectView = {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.appearance = NSAppearance(named: .darkAqua)
+        view.autoresizingMask = [.width, .height]
+        view.alphaValue = 0
+        view.isHidden = true
+        return view
+    }()
+    /// True while the shelf is open and the Glass setting is on.
+    var glassActive = false {
+        didSet {
+            guard glassActive != oldValue else { return }
+            applyGlass()
+        }
+    }
+
+    /// The SwiftUI host. The blur view also lives in this view, so `subviews.first` is not it.
+    private var host: NSView? { subviews.first { $0 !== glassView } }
     private var shelfDone: (() -> Void)?
     private var shelfLink: CADisplayLink?
     private var shelfFromRect: NSRect = .zero
@@ -131,13 +161,13 @@ final class NotchEarChrome: NSView {
     /// Keep the SwiftUI host at `rect` while the window grows, so the mixer is not
     /// laid out in the same turn that starts the shelf animation.
     func pinContent(to rect: NSRect) {
-        guard let host = subviews.first else { return }
+        guard let host else { return }
         host.autoresizingMask = []
         host.frame = rect
     }
 
     func releaseContent() {
-        guard let host = subviews.first else { return }
+        guard let host else { return }
         host.autoresizingMask = [.width, .height]
         host.frame = bounds
     }
@@ -155,7 +185,7 @@ final class NotchEarChrome: NSView {
     override func layout() {
         super.layout()
         if !shelfHeld {
-            subviews.first?.frame = bounds
+            host?.frame = bounds
         }
         attachLayers()
         guard !shelfHeld else { return }
@@ -280,10 +310,23 @@ final class NotchEarChrome: NSView {
     private func attachLayers() {
         wantsLayer = true
         guard let layer else { return }
-        fillLayer.fillColor = NSColor.black.cgColor
+        fillLayer.fillColor = NSColor.black.withAlphaComponent(glassActive ? 0 : 1).cgColor
         fillLayer.zPosition = -1
         if fillLayer.superlayer !== layer {
             layer.insertSublayer(fillLayer, at: 0)
+        }
+        if glassView.superview !== self {
+            glassView.frame = bounds
+            addSubview(glassView, positioned: .below, relativeTo: nil)
+        }
+        rimLayer.fillColor = nil
+        rimLayer.strokeColor = NSColor.white.withAlphaComponent(0.13).cgColor
+        rimLayer.lineWidth = 1
+        rimLayer.zPosition = 50
+        if rimLayer.mask !== rimMask { rimLayer.mask = rimMask }
+        rimLayer.opacity = glassActive ? 1 : 0
+        if rimLayer.superlayer !== layer {
+            layer.addSublayer(rimLayer)
         }
         maskLayer.fillColor = NSColor.black.cgColor
         if layer.mask !== maskLayer {
@@ -292,6 +335,23 @@ final class NotchEarChrome: NSView {
         let scale = window?.backingScaleFactor ?? 2
         fillLayer.contentsScale = scale
         maskLayer.contentsScale = scale
+        rimLayer.contentsScale = scale
+    }
+
+    private func applyGlass() {
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.2)
+        fillLayer.fillColor = NSColor.black.withAlphaComponent(glassActive ? 0 : 1).cgColor
+        rimLayer.opacity = glassActive ? 1 : 0
+        CATransaction.commit()
+        if glassActive { glassView.isHidden = false }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            glassView.animator().alphaValue = glassActive ? 1 : 0
+        } completionHandler: { [weak self] in
+            guard let self, !self.glassActive else { return }
+            self.glassView.isHidden = true
+        }
     }
 
     private func applyShelf(_ rect: NSRect) {
@@ -303,6 +363,10 @@ final class NotchEarChrome: NSView {
         CATransaction.setDisableActions(true)
         fillLayer.frame = bounds
         fillLayer.path = NotchMetrics.earCGPath(in: rect, yDown: false, flushTop: flushTop)
+        rimLayer.frame = bounds
+        rimLayer.path = fillLayer.path
+        // No hairline across the top: it would outline the notch and cut the shelf off from the bezel.
+        rimMask.frame = CGRect(x: 0, y: 0, width: bounds.width, height: max(0, rect.maxY - NotchMetrics.lip))
         maskLayer.frame = bounds
         // The view layer's mask shares the view's coordinate space.
         maskLayer.path = NotchMetrics.earCGPath(
@@ -328,6 +392,13 @@ final class AppController: NSObject {
     private var lastExpanded = false
     private var appliedFrame: NSRect = .zero
 
+    private struct LayoutKey: Equatable {
+        var expanded: Bool
+        var appCount: Int
+        var warning: Bool
+        var notice: Bool
+    }
+
     func start() {
         let host = ClearHostingView(rootView: NotchRootView(engine: engine))
         host.sizingOptions = []
@@ -349,9 +420,25 @@ final class AppController: NSObject {
         }
 
         let engine = self.engine
+        // The engine publishes meter levels many times a second and layout() itself writes
+        // to the engine. Only re-run layout when something that changes the shelf size does.
         engine.objectWillChange
             .receive(on: DispatchQueue.main)
+            .map { [weak self] _ -> LayoutKey? in
+                guard let self else { return nil }
+                return LayoutKey(
+                    expanded: self.engine.isExpanded,
+                    appCount: self.engine.apps.count,
+                    warning: self.engine.captureWarning != nil,
+                    notice: self.engine.notice != nil
+                )
+            }
+            .removeDuplicates()
             .sink { [weak self] _ in self?.layout(animated: true) }
+            .store(in: &cancellables)
+        IslandChrome.shared.$glass
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.syncGlass() }
             .store(in: &cancellables)
         IslandChrome.shared.$activeModule
             .dropFirst()
@@ -394,13 +481,6 @@ final class AppController: NSObject {
                 self?.layout(animated: true)
             }
             .store(in: &cancellables)
-        PluginStore.shared.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard IslandChrome.shared.activeModule == .plugins else { return }
-                self?.layout(animated: true)
-            }
-            .store(in: &cancellables)
         NowPlayingStore.shared.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -437,7 +517,6 @@ final class AppController: NSObject {
         FileTrayStore.shared.start()
         CloudShare.shared.start()
         NotchInboxStore.shared.start()
-        PluginStore.shared.start()
         NowPlayingStore.shared.start()
         LocalHub.shared.start()
         engine.start()
@@ -459,7 +538,6 @@ final class AppController: NSObject {
         ClipboardStore.shared.stop()
         FileTrayStore.shared.stop()
         NotchInboxStore.shared.stop()
-        PluginStore.shared.stop()
         NowPlayingStore.shared.stop()
         LocalHub.shared.stop()
         CompanionRelay.shared.stop()
@@ -467,6 +545,7 @@ final class AppController: NSObject {
     }
 
     @objc private func screenChanged() {
+        NotchLocator.invalidate()
         layout(animated: false)
     }
 
@@ -483,7 +562,8 @@ final class AppController: NSObject {
 
     private func layout(animated: Bool) {
         let notch = NotchLocator.notch()
-        engine.anchoredToNotch = notch != nil
+        // @Published fires objectWillChange on every write, even an equal one.
+        if engine.anchoredToNotch != (notch != nil) { engine.anchoredToNotch = notch != nil }
         if notch == nil {
             ensureStatusItem()
         } else if let statusItem {
@@ -505,6 +585,12 @@ final class AppController: NSObject {
             removeMonitors()
         }
         lastExpanded = expanded
+        syncGlass()
+    }
+
+
+    private func syncGlass() {
+        shapeView.glassActive = engine.isExpanded && IslandChrome.shared.glass
     }
 
     /// One black window. Collapsed it is the ear. Open, it grows down from the same top edge.
@@ -589,11 +675,6 @@ final class AppController: NSObject {
             return list + shareChrome
         case .companion:
             return NotchMetrics.fixedModuleHeight(380, showsNotice: notice)
-        case .plugins:
-            return NotchMetrics.moduleShelfHeight(
-                itemCount: max(PluginStore.shared.plugins.count, 1),
-                showsNotice: notice
-            )
         }
     }
 
@@ -767,7 +848,19 @@ enum NotchLocator {
         var rect: CGRect
     }
 
+    /// Screen geometry lookups go through the window server. Cache until the display setup changes.
+    private static var cache: Notch??
+
+    static func invalidate() { cache = nil }
+
     static func notch() -> Notch? {
+        if let cache { return cache }
+        let found = locate()
+        cache = .some(found)
+        return found
+    }
+
+    private static func locate() -> Notch? {
         for screen in NSScreen.screens {
             guard let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea else { continue }
             guard left.width > 40, right.width > 40 else { continue }

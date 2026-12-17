@@ -16,6 +16,7 @@ final class CompanionRelay: ObservableObject {
     private var timer: Timer?
     private var starting = false
     private var syncing = false
+    private var lastCommandAt = Date.distantPast
 
     func attach(engine: MixerEngine) {
         self.engine = engine
@@ -83,14 +84,32 @@ final class CompanionRelay: ObservableObject {
     private func startPolling() {
         timer?.invalidate()
         guard sessionID != nil else { return }
-        // Fast enough that phone volume gestures feel continuous over the relay.
-        let timer = Timer.scheduledTimer(withTimeInterval: 0.22, repeats: true) { [weak self] _ in
+        scheduleNextSync()
+    }
+
+    /// Fast enough that phone volume gestures feel continuous over the relay, but only
+    /// while someone is using it. Idle, one request every couple of seconds keeps the
+    /// session alive without waking the Mac and the radio 4-5 times a second.
+    private var pollInterval: TimeInterval {
+        if Date().timeIntervalSince(lastCommandAt) < 20 { return 0.22 }
+        if let engine, engine.isExpanded, IslandChrome.shared.activeModule == .companion { return 0.22 }
+        return 2.0
+    }
+
+    private func scheduleNextSync() {
+        timer?.invalidate()
+        guard sessionID != nil else { return }
+        let interval = pollInterval
+        let next = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
             Task { @MainActor in
-                await self?.sync()
+                guard let self else { return }
+                await self.sync()
+                self.scheduleNextSync()
             }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        next.tolerance = interval > 1 ? 0.5 : 0.02
+        RunLoop.main.add(next, forMode: .common)
+        timer = next
     }
 
     /// One RTT: push current mixer status and apply any queued phone commands.
@@ -140,9 +159,10 @@ final class CompanionRelay: ObservableObject {
                 isLive = false
                 return
             }
-            isLive = true
+            if !isLive { isLive = true }
             if lastError != nil { lastError = nil }
             if let commands = json["commands"] as? [[String: Any]] {
+                if !commands.isEmpty { lastCommandAt = Date() }
                 for command in commands {
                     apply(command, engine: engine)
                 }

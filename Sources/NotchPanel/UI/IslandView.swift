@@ -15,17 +15,17 @@ enum NotchMetrics {
     static let notchBottomRadius: CGFloat = 8
     static let lip: CGFloat = 32
     /// Body width. The open frame adds the top bulges on both sides.
-    static let expandedWidth: CGFloat = 480
+    static let expandedWidth: CGFloat = 600
     /// How far the bottom corners round once the notch has grown open.
-    static let expandedCorner: CGFloat = 32
+    static let expandedCorner: CGFloat = 48
     /// Text and sliders stay inside the curves, with the same inset on both sides.
     static let contentInset: CGFloat = 28
-    static let moduleSwitcher: CGFloat = 36
+    static let moduleSwitcher: CGFloat = 40
     static let moduleHeader: CGFloat = 32
-    static let systemBlock: CGFloat = 112
+    static let systemBlock: CGFloat = 100
     static let row: CGFloat = 72
     static let empty: CGFloat = 96
-    static let footer: CGFloat = 58
+    static let footer: CGFloat = 52
     static let warning: CGFloat = 112
     static let notice: CGFloat = 32
     static let maxList: CGFloat = 360
@@ -128,7 +128,6 @@ enum IslandModule: String, CaseIterable, Identifiable {
     case share
     case companion
     case alerts
-    case plugins
 
     var id: String { rawValue }
 
@@ -141,7 +140,6 @@ enum IslandModule: String, CaseIterable, Identifiable {
         case .share: return "Share"
         case .companion: return "Companion"
         case .alerts: return "Alerts"
-        case .plugins: return "Plugins"
         }
     }
 
@@ -154,7 +152,6 @@ enum IslandModule: String, CaseIterable, Identifiable {
         case .share: return "link"
         case .companion: return "iphone"
         case .alerts: return "bell"
-        case .plugins: return "puzzlepiece.extension"
         }
     }
 
@@ -188,6 +185,10 @@ final class IslandChrome: ObservableObject {
     @Published var shelfReady = false
     /// True while a Finder file drag is over the island, so tabs can open under the cursor.
     @Published var fileDragActive = false
+    /// Frosted, see-through shelf when open. On by default; the context menu toggles it.
+    @Published var glass: Bool = UserDefaults.standard.object(forKey: "notchpanelGlass") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(glass, forKey: "notchpanelGlass") }
+    }
     @Published var activeModule: IslandModule = IslandModule.stored {
         didSet {
             guard activeModule != oldValue else { return }
@@ -214,7 +215,21 @@ struct NotchRootView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color.clear)
+        .background {
+            // Glass shelf: black at the top, easing to frosted glass near the bottom.
+            // This sits above the blur view, so it always tints the blur.
+            LinearGradient(
+                stops: [
+                    .init(color: .black, location: 0),
+                    .init(color: .black.opacity(0.94), location: 0.6),
+                    .init(color: .black.opacity(0.5), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .opacity(engine.isExpanded && chrome.glass ? 1 : 0)
+            .animation(.easeOut(duration: 0.2), value: engine.isExpanded && chrome.glass)
+        }
         .preferredColorScheme(.dark)
         .onAppear { syncReveal(engine.isExpanded, animate: false) }
         .onChange(of: engine.isExpanded) { _, open in
@@ -255,7 +270,7 @@ struct IslandView: View {
     @ObservedObject var engine: MixerEngine
     @ObservedObject private var chrome = IslandChrome.shared
     @ObservedObject private var licenses = LicenseCenter.shared
-    @State private var loginArmed = false
+    @State private var licenseOpen = false
     @State private var licenseEntry = ""
     @State private var licenseBusy = false
     @FocusState private var keyFieldFocused: Bool
@@ -279,8 +294,6 @@ struct IslandView: View {
                     CompanionView()
                 case .alerts:
                     NotchInboxView()
-                case .plugins:
-                    PluginsView(engine: engine)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -303,9 +316,9 @@ struct IslandView: View {
                         .frame(height: 28)
                         .contentShape(Rectangle())
                         .background {
-                            if chrome.fileDragActive, selected, module.acceptsFileDrop {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color.primary.opacity(0.12))
+                            if selected {
+                                Capsule(style: .continuous)
+                                    .fill(Color.white.opacity(chrome.fileDragActive && module.acceptsFileDrop ? 0.26 : 0.16))
                             }
                         }
                 }
@@ -321,9 +334,12 @@ struct IslandView: View {
                 }
             }
         }
+        .padding(2)
+        .background(Capsule(style: .continuous).fill(Color.white.opacity(0.07)))
+        .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
         // Keep icons fully below the hardware notch / ear lip.
         .padding(.top, 4)
-        .padding(.horizontal, NotchMetrics.contentInset)
+        .padding(.horizontal, NotchMetrics.contentInset - 8)
         .frame(height: NotchMetrics.moduleSwitcher, alignment: .bottom)
     }
 
@@ -464,63 +480,52 @@ struct IslandView: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             Divider()
-            HStack {
-                Toggle(
-                    "Open at login",
-                    isOn: Binding(
-                        get: { engine.launchesAtLogin },
-                        set: { enabled in
-                            // SwiftUI writes this binding when the notch opens. Only a click on the switch may change it.
-                            guard loginArmed, enabled != engine.launchesAtLogin else { return }
-                            guard let event = NSApp.currentEvent,
-                                  event.type == .leftMouseUp || event.type == .leftMouseDown,
-                                  let window = event.window else { return }
-                            // The collapsed ear is only as tall as the menu bar, so a click there must not count.
-                            guard window.frame.height > NotchMetrics.lip + 48 else { return }
-                            let mouse = NSEvent.mouseLocation
-                            let footer = NSRect(x: window.frame.minX, y: window.frame.minY, width: window.frame.width, height: 52)
-                            guard footer.contains(mouse) else { return }
-                            engine.setLaunchAtLogin(enabled)
-                        }
-                    )
-                )
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .onAppear {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { loginArmed = true }
-                }
-                Spacer(minLength: 8)
-                Text(licenses.statusLine)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-                Button {
-                    chrome.infoOpen.toggle()
-                } label: {
-                    Image(systemName: chrome.infoOpen ? "questionmark.circle.fill" : "questionmark.circle")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 22, height: 22)
-                        .contentShape(Rectangle())
+            HStack(spacing: 6) {
+                Button { licenseOpen.toggle() } label: {
+                    footerLabel("key.fill", "License", highlighted: licenseOpen)
                 }
                 .buttonStyle(.plain)
-                .help("Help, license, and activation")
-                .accessibilityLabel("Help, license, and activation")
-                .popover(isPresented: $chrome.infoOpen, arrowEdge: .bottom) {
-                    infoMenu
+                .help("License and activation")
+                .popover(isPresented: $licenseOpen, arrowEdge: .bottom) { licenseMenu }
+
+                Button { chrome.infoOpen.toggle() } label: {
+                    footerLabel("questionmark.circle", "Help", highlighted: chrome.infoOpen)
                 }
-                Button("Quit") { NSApp.terminate(nil) }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
+                .help("How NotchPanel works")
+                .popover(isPresented: $chrome.infoOpen, arrowEdge: .bottom) { helpMenu }
+
+                Menu {
+                    linkButton("Website", "https://notchpanel.com")
+                    linkButton("Help Center", "https://notchpanel.com/help")
+                    linkButton("Email Support", "mailto:support@notchpanel.com")
+                    Divider()
+                    linkButton("Privacy", "https://notchpanel.com/legal/privacy")
+                    linkButton("Terms", "https://notchpanel.com/legal/terms")
+                    linkButton("Security", "https://notchpanel.com/security")
+                    linkButton("Report a Problem", "https://notchpanel.com/report")
+                } label: {
+                    footerLabel("link", "Links", highlighted: false)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+
+                Spacer(minLength: 8)
+
+                Button { NSApp.terminate(nil) } label: {
+                    footerLabel("power", "Quit", highlighted: false)
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, NotchMetrics.contentInset)
             .onChange(of: engine.isExpanded) { _, expanded in
-                if !expanded { chrome.infoOpen = false }
+                if !expanded {
+                    chrome.infoOpen = false
+                    licenseOpen = false
+                }
             }
             if let notice = engine.notice {
                 Text(notice)
@@ -531,27 +536,56 @@ struct IslandView: View {
                     .padding(.horizontal, NotchMetrics.contentInset)
             }
         }
-        .padding(.bottom, 22)
+        .padding(.bottom, 14)
         .frame(
             height: NotchMetrics.footer + (engine.notice == nil ? 0 : NotchMetrics.notice),
             alignment: .top
         )
     }
 
-    private var infoMenu: some View {
+    private func footerLabel(_ symbol: String, _ title: String, highlighted: Bool) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .medium))
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+        }
+        .foregroundStyle(highlighted ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+        .padding(.horizontal, 10)
+        .frame(height: 26)
+        .background(Capsule(style: .continuous).fill(Color.white.opacity(highlighted ? 0.16 : 0.07)))
+        .contentShape(Capsule(style: .continuous))
+    }
+
+    private func linkButton(_ title: String, _ urlString: String) -> some View {
+        Button(title) {
+            if let url = URL(string: urlString) { NSWorkspace.shared.open(url) }
+        }
+    }
+
+    private var helpMenu: some View {
         VStack(alignment: .leading, spacing: 14) {
             infoBlock(title: "How it works") {
                 Text("Drag a slider to set an app’s volume. Double-click the percentage to restore 100%. At full volume, NotchPanel steps aside and the app plays as usual.")
                 Text("macOS asks for System Audio Recording once. Audio stays on this Mac.")
                 Text("Clipboard history and the file tray stay on this Mac. Sensitive pasteboard types are skipped.")
-                Text("Alerts lists NotchPanel notices. Companion and Share use a local network link only — nothing is uploaded.")
-                Text("Plugins are JSON files in Application Support. Media controls Now Playing on this Mac.")
+                Text("Alerts lists NotchPanel notices. Worldwide Share uses cloud storage (10 MB free / 2 GB licensed). Companion can use the public relay or Wi‑Fi. Media controls Now Playing on this Mac.")
             }
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+        .padding(16)
+        .frame(width: 280, alignment: .leading)
+    }
+
+    private var licenseMenu: some View {
+        VStack(alignment: .leading, spacing: 14) {
             infoBlock(title: "License") {
+                Text(licenses.statusLine)
                 Text(licenses.note)
                 Text("One purchase covers up to three Macs.")
                 Button("Get a license") {
-                    NSWorkspace.shared.open(URL(string: "https://notchpanel.com/#buy")!)
+                    NSWorkspace.shared.open(URL(string: "https://notchpanel.com/#license")!)
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 11, weight: .semibold))
@@ -681,6 +715,9 @@ struct NotchEarView: View {
         .accessibilityLabel("NotchPanel")
         .accessibilityHint("Shows a volume slider for each app that is playing")
         .contextMenu {
+            Button(chrome.glass ? "Solid Background" : "Glass Background") {
+                chrome.glass.toggle()
+            }
             Button(engine.launchesAtLogin ? "Don’t Open at Login" : "Open at Login") {
                 engine.setLaunchAtLogin(!engine.launchesAtLogin)
             }
@@ -744,6 +781,12 @@ private struct AppRow: View {
         }
         .padding(.horizontal, NotchMetrics.contentInset)
         .frame(height: NotchMetrics.row)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white.opacity(0.05))
+                .padding(.horizontal, NotchMetrics.contentInset - 12)
+                .padding(.vertical, 3)
+        }
     }
 
     @ViewBuilder

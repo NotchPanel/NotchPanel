@@ -8,7 +8,7 @@ const os = require("os");
 const path = require("path");
 
 // Official app release. A package patch does not ship a new zip.
-const version = "1.3.0";
+const version = "1.4.0";
 const asset = `NotchPanel-${version}.zip`;
 const releaseURL = `https://github.com/NotchPanel/NotchPanel/releases/download/v${version}/${asset}`;
 

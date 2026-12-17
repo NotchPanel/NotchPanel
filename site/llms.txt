@@ -1,0 +1,38 @@
+# NotchPanel
+
+> MacBook notch app for macOS with Worldwide Share, per-app volume mixer, and Companion.
+
+NotchPanel lives in the MacBook notch (Dynamic Island-style controls on macOS). Install free with Homebrew.
+
+## Product
+
+- Worldwide Share: password-gated file links from the Mac notch (free 10 MB; $9 license unlocks 2 GB)
+- LAN Share: same Wi-Fi transfers without cloud quota
+- macOS volume mixer: per-app volume from the notch
+- Companion: phone control over notchpanel.com
+- License: one-time Polar purchase, up to 3 Macs
+
+## Primary URLs
+
+- https://notchpanel.com/
+- https://notchpanel.com/help
+- https://notchpanel.com/enterprise
+- https://notchpanel.com/legal/privacy
+- https://notchpanel.com/legal/terms
+- https://github.com/NotchPanel/NotchPanel
+
+## Install
+
+```bash
+brew install --cask notchpanel/notchpanel/notchpanel
+```
+
+## MCP server
+
+Remote MCP server (Streamable HTTP, no auth): https://notchpanel.com/mcp
+
+Tools: notchpanel_info, mac_volume_status, set_mac_volume, set_mac_mute. The Mac tools need the Companion link from NotchPanel's Companion tab as `session`.
+
+## Keywords
+
+macbook notch, mac notch app, macos volume mixer, mac volume mixer, dynamic island mac, per app volume mac, notch panel

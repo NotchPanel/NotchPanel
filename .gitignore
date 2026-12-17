@@ -5,6 +5,7 @@ dist/
 *.xcuserstate
 site/MacSound.zip
 site/NotchPanel.zip
+site/NotchPanel.dmg
 token
 ShareSecret.txt
 zoho api
@@ -22,3 +23,7 @@ context api key
 Wetransfer/
 
 docs/study/
+
+# Polar sandbox agent credentials (never commit)
+.polar-sandbox/
+token.sandbox

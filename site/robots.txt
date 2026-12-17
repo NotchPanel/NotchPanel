@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+
+# Private / app surfaces
+Disallow: /t/
+Disallow: /c/
+Disallow: /api/
+Disallow: /activate
+
+Sitemap: https://notchpanel.com/sitemap.xml

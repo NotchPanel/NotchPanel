@@ -5,7 +5,7 @@ async function loadOffer() {
     saleLabel: "End of year sale",
     saleEnds: "2027-01-13T18:29:59.000Z",
     checkoutURL: "",
-    downloadURL: "/notchpanel/NotchPanel.zip?v=trial",
+    downloadURL: "/NotchPanel.dmg?v=trial",
   };
   try {
     const response = await fetch("checkout.json", { cache: "no-store" });
@@ -153,37 +153,37 @@ function mobileMenu() {
   panel.querySelectorAll("a").forEach((link) => link.addEventListener("click", close));
 }
 
-function heroReviews() {
-  const deck = document.querySelector("#hero-cards");
-  if (!deck) return;
-  const slots = ["a", "b", "c", "d", "e", "f"];
-  document.querySelectorAll("[data-review]").forEach((review, index) => {
-    if (index >= slots.length) return;
-    const name = review.querySelector("[data-review-name]")?.textContent?.trim() || "";
-    const text = review.querySelector("[data-review-text]")?.textContent?.trim() || "";
-    const card = document.createElement("div");
-    card.className = `sc__card sc__card--${slots[index]}`;
-    const votes = document.createElement("div");
-    votes.className = "sc__votes";
-    const star = document.createElement("span");
-    star.textContent = "★";
-    votes.append(star, "5");
-    const body = document.createElement("div");
-    body.className = "sc__body";
-    const sub = document.createElement("span");
-    sub.className = "sc__sub";
-    sub.textContent = name;
-    const title = document.createElement("span");
-    title.className = "sc__t";
-    title.textContent = text;
-    body.append(sub, title);
-    card.append(votes, body);
-    deck.append(card);
+function productDemo() {
+  const video = document.querySelector("#product-demo");
+  const play = document.querySelector("[data-demo-play]");
+  const shell = document.querySelector(".demo-player");
+  if (!video || !play || !shell) return;
+
+  const sync = () => {
+    shell.classList.toggle("is-playing", !video.paused && !video.ended);
+  };
+
+  play.addEventListener("click", async () => {
+    try {
+      video.muted = false;
+      await video.play();
+    } catch {
+      try {
+        video.muted = true;
+        await video.play();
+      } catch {
+        /* user can use native controls */
+      }
+    }
+    sync();
   });
+  video.addEventListener("play", sync);
+  video.addEventListener("pause", sync);
+  video.addEventListener("ended", sync);
 }
 
 loadOffer();
 markNav();
 installDialog();
 mobileMenu();
-heroReviews();
+productDemo();

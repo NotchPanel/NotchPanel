@@ -10,6 +10,8 @@ struct CloudShareResult: Equatable, Codable, Identifiable {
     var emailErrors: [String] = []
     /// Tray item that produced this share, when known.
     var trayItemID: String? = nil
+    /// Byte size of the uploaded file (for local quota UI).
+    var size: Int64 = 0
 }
 
 @available(macOS 14.2, *)
@@ -62,6 +64,25 @@ final class CloudShare: ObservableObject {
         embeddedSecret = value
     }
 
+    /// Bytes in active worldwide links (local index).
+    var usedBytes: Int64 {
+        let now = Date()
+        return links.reduce(0) { sum, link in
+            guard link.expiresAt > now else { return sum }
+            return sum + max(0, link.size)
+        }
+    }
+
+    var poolBytes: Int64 { LicenseCenter.sharePoolBytes }
+
+    var remainingBytes: Int64 { max(0, poolBytes - usedBytes) }
+
+    var tierLabel: String { LicenseCenter.isLicensed ? "Paid" : "Free" }
+
+    var usageLine: String {
+        "\(Self.formatBytes(usedBytes)) of \(Self.formatBytes(poolBytes)) · \(tierLabel)"
+    }
+
     func start() {
         guard !didLoad else { return }
         didLoad = true
@@ -92,11 +113,50 @@ final class CloudShare: ObservableObject {
         let accessed = fileURL.startAccessingSecurityScopedResource()
         defer { if accessed { fileURL.stopAccessingSecurityScopedResource() } }
 
+        let fileSize: Int64
+        if let values = try? fileURL.resourceValues(forKeys: [.fileSizeKey]),
+           let size = values.fileSize {
+            fileSize = Int64(size)
+        } else if let attrs = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
+                  let size = attrs[.size] as? NSNumber {
+            fileSize = size.int64Value
+        } else {
+            fileSize = 0
+        }
+
+        let maxFile = LicenseCenter.shareMaxFileBytes
+        let pool = LicenseCenter.sharePoolBytes
+        let used = usedBytes
+        let remaining = max(0, pool - used)
+
+        if fileSize <= 0 {
+            lastError = "Could not read the file size."
+            return nil
+        }
+        if fileSize > maxFile {
+            if LicenseCenter.isLicensed {
+                lastError = "File is larger than your remaining Share storage (\(Self.formatBytes(remaining)) of \(Self.formatBytes(pool)))."
+            } else {
+                lastError = "Free Share allows up to \(Self.formatBytes(maxFile)) per file. Buy a license for 2 GB."
+            }
+            return nil
+        }
+        if fileSize > remaining {
+            if LicenseCenter.isLicensed {
+                lastError = "Worldwide Share is full (\(Self.formatBytes(used)) of \(Self.formatBytes(pool))). Delete a link to free space."
+            } else {
+                lastError = "Free Share is \(Self.formatBytes(pool)) total. Delete a link or buy a license for 2 GB."
+            }
+            return nil
+        }
+
         guard let fileData = try? Data(contentsOf: fileURL) else {
             lastError = "Could not read the file."
             return nil
         }
 
+        let tier = LicenseCenter.shareTier
+        let account = LicenseCenter.shareAccountId
         let boundary = "np-\(UUID().uuidString)"
         var body = Data()
         func append(_ string: String) { body.append(Data(string.utf8)) }
@@ -106,6 +166,10 @@ final class CloudShare: ObservableObject {
         append("Content-Disposition: form-data; name=\"password\"\r\n\r\n\(password)\r\n")
         append("--\(boundary)\r\n")
         append("Content-Disposition: form-data; name=\"days\"\r\n\r\n\(days)\r\n")
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"tier\"\r\n\r\n\(tier)\r\n")
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"account\"\r\n\r\n\(account)\r\n")
         if !emails.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             append("--\(boundary)\r\n")
             append("Content-Disposition: form-data; name=\"emails\"\r\n\r\n\(emails)\r\n")
@@ -120,8 +184,10 @@ final class CloudShare: ObservableObject {
         request.httpMethod = "POST"
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.setValue(secret, forHTTPHeaderField: "x-notchpanel-upload")
+        request.setValue(tier, forHTTPHeaderField: "x-notchpanel-tier")
+        request.setValue(account, forHTTPHeaderField: "x-notchpanel-account")
         request.httpBody = body
-        request.timeoutInterval = 120
+        request.timeoutInterval = 300
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
@@ -134,6 +200,7 @@ final class CloudShare: ObservableObject {
                 let expires = (json?["expiresAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date().addingTimeInterval(TimeInterval(days * 86400))
                 let emailed = json?["emailed"] as? [String] ?? []
                 let emailErrors = json?["emailErrors"] as? [String] ?? []
+                let remoteSize = (json?["size"] as? NSNumber)?.int64Value ?? Int64(fileData.count)
                 let result = CloudShareResult(
                     id: id,
                     url: url,
@@ -141,7 +208,8 @@ final class CloudShare: ObservableObject {
                     expiresAt: expires,
                     emailed: emailed,
                     emailErrors: emailErrors,
-                    trayItemID: trayItemID
+                    trayItemID: trayItemID,
+                    size: remoteSize
                 )
                 links.insert(result, at: 0)
                 save()
@@ -162,7 +230,7 @@ final class CloudShare: ObservableObject {
                 )
                 return result
             }
-            lastError = (json?["error"] as? String) ?? "Upload failed (\(code))."
+            lastError = Self.errorMessage(from: json, code: code)
             return nil
         } catch {
             lastError = error.localizedDescription
@@ -261,5 +329,30 @@ final class CloudShare: ObservableObject {
         try? FileManager.default.createDirectory(at: supportURL, withIntermediateDirectories: true)
         guard let data = try? JSONEncoder().encode(links) else { return }
         try? data.write(to: indexURL, options: .atomic)
+    }
+
+    private static func errorMessage(from json: [String: Any]?, code: Int) -> String {
+        if let error = json?["error"] as? String, !error.isEmpty {
+            return error
+        }
+        if let codeName = json?["code"] as? String {
+            switch codeName {
+            case "file_too_large":
+                return "File is too large for your Share plan."
+            case "quota_exceeded":
+                return "Worldwide Share storage is full."
+            default:
+                break
+            }
+        }
+        return "Upload failed (\(code))."
+    }
+
+    static func formatBytes(_ value: Int64) -> String {
+        let v = Double(max(0, value))
+        if v < 1024 { return "\(Int(v)) B" }
+        if v < 1024 * 1024 { return String(format: "%.0f KB", v / 1024) }
+        if v < 1024 * 1024 * 1024 { return String(format: "%.1f MB", v / (1024 * 1024)) }
+        return String(format: "%.1f GB", v / (1024 * 1024 * 1024))
     }
 }

@@ -1,358 +1,160 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>NotchPanel — Notch tools for Mac</title>
-  <meta name="description" content="NotchPanel is a Mac notch suite: per-app volume, clipboard, file tray, share links, and more. Thirty days free, then $9 once." />
-  <meta name="theme-color" content="#2563c6" />
-  <meta property="og:title" content="NotchPanel — A volume for every app" />
-  <meta property="og:description" content="Open the notch. Each app that is playing gets its own slider." />
-  <meta property="og:image" content="https://notchpanel.com/media/icon.png?v=3" />
-  <meta property="og:url" content="https://notchpanel.com" />
-  <link rel="icon" href="media/icon.png?v=3" />
-  <link rel="apple-touch-icon" href="media/apple-touch-icon.png?v=3" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=25" />
+ <meta charset="utf-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1" />
+ <title>NotchPanel — MacBook Notch App &amp; macOS Volume Mixer</title>
+ <meta name="description" content="NotchPanel is a MacBook notch app with a macOS volume mixer, Dynamic Island-style controls, and password-gated Worldwide Share. Install free with Homebrew — per-app volume, LAN Share, and Companion." />
+ <meta name="keywords" content="macbook notch, mac notch app, macos volume mixer, mac volume mixer, dynamic island mac, per app volume mac, notch panel, mac menu bar volume, worldwide share" />
+ <meta name="robots" content="index,follow,max-image-preview:large" />
+ <meta name="author" content="NotchPanel" />
+ <link rel="canonical" href="https://notchpanel.com/" />
+ <meta name="theme-color" content="#000000" />
+ <meta property="og:type" content="website" />
+ <meta property="og:site_name" content="NotchPanel" />
+ <meta property="og:locale" content="en_US" />
+ <meta property="og:title" content="NotchPanel — MacBook Notch App &amp; macOS Volume Mixer" />
+ <meta property="og:description" content="MacBook notch controls with a macOS volume mixer, password-gated Worldwide Share, and Companion. Install free with Homebrew." />
+ <meta property="og:image" content="https://notchpanel.com/media/icon.png?v=7" />
+ <meta property="og:image:alt" content="NotchPanel app icon" />
+ <meta property="og:url" content="https://notchpanel.com/" />
+ <meta name="twitter:card" content="summary_large_image" />
+ <meta name="twitter:title" content="NotchPanel — MacBook Notch App &amp; macOS Volume Mixer" />
+ <meta name="twitter:description" content="MacBook notch app with macOS volume mixer, Worldwide Share, and Companion. Install free." />
+ <meta name="twitter:image" content="https://notchpanel.com/media/icon.png?v=7" />
+ <link rel="icon" type="image/png" sizes="48x48" href="/media/favicon-48.png?v=7" />
+ <link rel="icon" type="image/png" sizes="64x64" href="/media/favicon-64.png?v=7" />
+ <link rel="icon" type="image/png" sizes="32x32" href="/media/favicon-32.png?v=7" />
+ <link rel="apple-touch-icon" href="/media/apple-touch-icon.png?v=7" />
+ <script type="application/ld+json">
+ {
+ "@context": "https://schema.org",
+ "@graph": [
+ {
+ "@type": "Organization",
+ "@id": "https://notchpanel.com/#org",
+ "name": "NotchPanel",
+ "url": "https://notchpanel.com/",
+ "logo": "https://notchpanel.com/media/new-logo-with-text.png?v=2",
+ "email": "support@notchpanel.com",
+ "sameAs": ["https://github.com/NotchPanel/NotchPanel"]
+ },
+ {
+ "@type": "WebSite",
+ "@id": "https://notchpanel.com/#website",
+ "url": "https://notchpanel.com/",
+ "name": "NotchPanel",
+ "publisher": { "@id": "https://notchpanel.com/#org" },
+ "inLanguage": "en"
+ },
+ {
+ "@type": "SoftwareApplication",
+ "@id": "https://notchpanel.com/#app",
+ "name": "NotchPanel",
+ "applicationCategory": "UtilitiesApplication",
+ "operatingSystem": "macOS 14.4+",
+ "url": "https://notchpanel.com/",
+ "image": "https://notchpanel.com/media/icon.png?v=7",
+ "description": "MacBook notch app with macOS volume mixer, Dynamic Island-style controls, password-gated Worldwide Share, LAN Share, and phone Companion.",
+ "offers": {
+ "@type": "Offer",
+ "price": "0",
+ "priceCurrency": "USD",
+ "description": "Free install with Homebrew; optional $9 one-time license"
+ },
+ "publisher": { "@id": "https://notchpanel.com/#org" },
+ "keywords": "macbook notch, macos volume mixer, mac volume mixer, dynamic island mac, per app volume"
+ }
+ ]
+ }
+ </script>
+ <link rel="preconnect" href="https://fonts.googleapis.com" />
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+ <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+ <link rel="stylesheet" href="styles.css?v=33" />
+ <style>
+ body { background: #000; color: #fff; margin: 0; }
+ #np-pinfold-home { min-height: 100vh; }
+ #np-fluid-footer { background: #000; }
+ dialog#install {
+ color: #141820;
+ }
+ </style>
+<!-- np-react-inject -->
+  <link rel="stylesheet" href="/react/assets/site-entry-fejXA73b.css" />
+  <script type="module" src="/react/assets/site-entry-B8E4_Gk0.js"></script>
+  <!-- /np-react-inject -->
 </head>
 <body>
-  <a class="skip" href="#hero">Skip to the product</a>
+ <a class="skip" href="#features">Skip to features</a>
 
-  <div class="hdr-wrap">
-    <header class="hdr">
-      <a class="logo" href="/">
-        <img src="media/icon.png?v=3" alt="" width="28" height="28" />
-        NotchPanel
-      </a>
-      <nav class="hdr-nav" aria-label="On this page">
-        <a href="#mixer">Mixer</a>
-        <a href="#how">How it works</a>
-        <a href="/explore">Explore</a>
-        <a href="#license">License</a>
-      </nav>
-      <div class="hdr-cta">
-        <a class="hdr-social" href="https://github.com/NotchPanel/NotchPanel" aria-label="NotchPanel on GitHub">
-          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
-            <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
-          </svg>
-        </a>
-        <button type="button" class="lbtn lbtn--neutral" data-download>Download</button>
-        <button type="button" class="hdr-menu-btn" data-menu aria-expanded="false" aria-controls="hdr-mobile" aria-label="Menu">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/>
-          </svg>
-        </button>
-      </div>
-    </header>
-    <div id="hdr-mobile" class="hdr-mobile">
-      <a href="#mixer">Mixer</a>
-      <a href="#how">How it works</a>
-      <a href="/explore">Explore</a>
-      <a href="/explore/products">Products</a>
-      <a href="#license">License</a>
-      <a href="/help">Help</a>
-      <div class="hdr-mobile-divider"></div>
-      <a class="hdr-mobile-social" href="https://github.com/NotchPanel/NotchPanel">GitHub</a>
-    </div>
-  </div>
+ <div id="np-pinfold-home"></div>
+ <div id="hero" hidden aria-hidden="true"></div>
 
-  <main>
-    <section class="hero" id="hero">
-      <div class="sc" id="hero-cards" aria-hidden="true"></div>
-      <div class="wrap hero__in">
-        <h1 class="fs-title">
-          <span class="fs-accent">Every</span>
-          <img class="title-mark" src="media/icon.png?v=3" alt="" />
-          app<br />
-          its own volume.
-        </h1>
-        <div class="fs-row">
-          <span class="price-pair price-pair--hero">
-            <s class="price-was price-was--hero" data-compare-at hidden>$18</s>
-            <span class="toggle toggle--lg toggle--hero"><i data-price>$9</i></span>
-          </span>
-          <span class="fs-for">once</span>
-        </div>
-        <p class="hero-sale" id="hero-sale" hidden>
-          <span class="hero-sale__badge" data-sale-label>End of year sale</span>
-          <span class="hero-sale__off">50% off</span>
-          <span class="hero-sale__count">
-            <span class="hero-sale__label">ends in</span>
-            <span class="hero-sale__time" data-countdown>0d 00:00:00</span>
-          </span>
-        </p>
-        <p class="fs-sub">Open the notch. Whatever is playing gets a slider. <b>Thirty days free</b>, then one payment for three Macs.</p>
-        <div class="command-wrap">
-          <div class="command">
-            <span class="command__prompt">$</span>
-            <code>curl -L https://notchpanel.com/NotchPanel.zip -o NotchPanel.zip</code>
-            <button type="button" class="command__copy" data-copy="curl -L https://notchpanel.com/NotchPanel.zip -o NotchPanel.zip" aria-label="Copy command">
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-                <path d="M5 15V5a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" stroke-width="2"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="fs-btns">
-          <button type="button" class="lbtn lbtn--primary lbtn--large" data-download>Download for Mac</button>
-          <a class="fs-ghost" href="#demo">See how it works ↓</a>
-        </div>
-        <figure class="demo" id="demo">
-          <img src="media/notchpanel-demo.webp?v=2" width="1316" height="832" alt="The NotchPanel notch opens to a volume slider for each app, then closes" decoding="async" fetchpriority="high" />
-        </figure>
-      </div>
-    </section>
+ <div id="np-fluid-footer"></div>
 
-    <section class="eps sec--pull" id="mixer">
-      <div class="wrap">
-        <h2 class="sec__h">Every slider in the notch, <span class="fs-accent">included.</span></h2>
-        <div class="ep ep--wide">
-          <div class="ep__col">
-            <div class="ep__group ep__head">
-              <span><img src="media/icon.png?v=3" alt="" width="22" height="22" />NotchPanel</span>
-              <span>On this Mac</span>
-              <span>Price</span>
-            </div>
-            <div class="ep__row ep__row--wide">
-              <span class="ep__name">Notch</span>
-              <span class="ep__per">Continues the camera housing. A speaker is the only mark.</span>
-              <span class="ep__price">Included</span>
-            </div>
-            <div class="ep__row ep__row--wide">
-              <span class="ep__name">Each app</span>
-              <span class="ep__per">One slider per app that is playing. Mute one, leave the rest.</span>
-              <span class="ep__price">Included</span>
-            </div>
-            <div class="ep__row ep__row--wide">
-              <span class="ep__name">This Mac</span>
-              <span class="ep__per">System Audio Recording, asked once. Nothing is saved or sent.</span>
-              <span class="ep__price">Included</span>
-            </div>
-            <div class="ep__row ep__row--wide">
-              <span class="ep__name">Trial</span>
-              <span class="ep__per">Thirty days from the first launch. No account.</span>
-              <span class="ep__price">Free</span>
-            </div>
-            <div class="ep__row ep__row--wide">
-              <span class="ep__name">License</span>
-              <span class="ep__per">One key, up to three Macs. Remove one when you move.</span>
-              <span class="ep__price"><span data-price>$9</span></span>
-            </div>
-          </div>
-        </div>
-        <p class="sec__fine">Apple silicon. macOS 14.4 or later. On a display without a notch, NotchPanel uses the menu bar. At 100% the private tap comes off, so quitting returns sound to normal.</p>
-      </div>
-    </section>
+ <dialog id="install" aria-labelledby="install-title">
+ <form method="dialog">
+ <button class="close" value="cancel" aria-label="Close">Close</button>
+ </form>
+ <p class="step__num">Install</p>
+ <h2 id="install-title">Install free for Mac</h2>
+ <ol class="ways">
+ <li>
+ <h3>Homebrew <span class="ways__rec">Recommended</span></h3>
+ <div class="command">
+ <span class="command__prompt" aria-hidden="true">$</span>
+ <code>brew install --cask notchpanel/notchpanel/notchpanel</code>
+ <button type="button" class="command__copy" data-copy="brew install --cask notchpanel/notchpanel/notchpanel" aria-label="Copy Homebrew install command">
+ <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+ </button>
+ </div>
+ <p class="fine">One command: taps the NotchPanel cask, installs into Applications, and launches. Pay later in the app under Help → Activation.</p>
+ </li>
+ <li>
+ <h3>npm</h3>
+ <div class="command">
+ <span class="command__prompt" aria-hidden="true">$</span>
+ <code>npm install -g @notchpanel/notchpanel &amp;&amp; notchpanel</code>
+ <button type="button" class="command__copy" data-copy="npm install -g @notchpanel/notchpanel && notchpanel" aria-label="Copy npm install command">
+ <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+ </button>
+ </div>
+ <p class="fine">Or one-shot: <code>npx @notchpanel/notchpanel</code>. Downloads the Mac app and opens it.</p>
+ </li>
+ <li>
+ <h3>GitHub</h3>
+ <a class="repo" href="https://github.com/NotchPanel/NotchPanel/releases/latest">
+ <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+ <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+ </svg>
+ <span>Latest release</span>
+ </a>
+ <p class="fine">Download the release zip, unzip, and move <strong>NotchPanel.app</strong> into Applications.</p>
+ </li>
+ <li>
+ <h3>NotchPanel.dmg</h3>
+ <a class="repo" href="/NotchPanel.dmg?v=trial">
+ <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+ <path fill="none" stroke="currentColor" stroke-width="2" d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14"/>
+ </svg>
+ <span>Download DMG</span>
+ </a>
+ <div class="gate-note" role="note">
+ <strong>Required: allow NotchPanel on your Mac for it to work.</strong>
+ After you drag it into Applications, macOS Gatekeeper will block the first open until you approve it:
+ <ol>
+ <li>Right-click NotchPanel → <strong>Open</strong> → confirm <strong>Open</strong></li>
+ <li>Or open System Settings → Privacy &amp; Security → <strong>Open Anyway</strong></li>
+ </ol>
+ Prefer Homebrew above if you want quarantine cleared automatically.
+ </div>
+ </li>
+ </ol>
+ </dialog>
 
-    <section id="how">
-      <article class="step">
-        <div class="wrap step__copy">
-          <p class="step__num">01 &nbsp; NOTCH</p>
-          <h2 class="step__h"><mark>Sits</mark> in the notch.</h2>
-          <p class="step__p">Collapsed, NotchPanel continues the camera housing. A speaker is the only thing showing. On a display without a notch, it uses the menu bar.</p>
-        </div>
-      </article>
-
-      <article class="step">
-        <div class="wrap step__copy">
-          <p class="step__num">02 &nbsp; LEVELS</p>
-          <h2 class="step__h"><mark>Each</mark> app keeps a level.</h2>
-          <p class="step__p">Each app that is playing gets its own slider. Move one, or mute it, and the others stay where you left them.</p>
-        </div>
-      </article>
-
-      <article class="step">
-        <div class="wrap step__grid">
-          <div>
-            <p class="step__num">03 &nbsp; AUDIO</p>
-            <h2 class="step__h"><mark>Stays</mark> on this Mac.</h2>
-            <p class="step__p">The first drag asks for System Audio Recording, so one app can be turned down without touching the others. Leave an app at 100% and NotchPanel steps out of the way.</p>
-          </div>
-          <div class="rd">
-            <div class="rd__row">
-              <div class="rd__votes"><span>01</span>Here</div>
-              <div class="rd__body">
-                <span class="rd__sub">Nothing saved</span>
-                <span class="rd__t">Levels live in the mixer. NotchPanel does not keep a recording.</span>
-              </div>
-            </div>
-            <div class="rd__row">
-              <div class="rd__votes"><span>02</span>Here</div>
-              <div class="rd__body">
-                <span class="rd__sub">Nothing sent</span>
-                <span class="rd__t">The audio never leaves this Mac.</span>
-              </div>
-            </div>
-            <div class="rd__row rd__row--hot">
-              <div class="rd__votes"><span>03</span>Off</div>
-              <div class="rd__body">
-                <span class="rd__sub">Back to normal</span>
-                <span class="rd__t">At 100%, or when you quit, every app is heard as usual.</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <!--
-      Reviews: edit the name and the sentence in each article.
-      The six cards beside the title are copied from these.
-    -->
-    <section class="reviews" id="reviews">
-      <div class="wrap">
-        <h2 class="sec__h">The mixer, <span class="fs-accent">reviewed.</span></h2>
-        <div class="quotes">
-          <article class="quote" data-review>
-            <p class="quote__who"><span data-review-name>Maya</span><i>★★★★★</i></p>
-            <p class="quote__t" data-review-text>Teams stays at a whisper. Music does not move.</p>
-          </article>
-          <article class="quote" data-review>
-            <p class="quote__who"><span data-review-name>Jordan</span><i>★★★★★</i></p>
-            <p class="quote__t" data-review-text>System stays at full. The browser has its own slider.</p>
-          </article>
-          <article class="quote" data-review>
-            <p class="quote__who"><span data-review-name>Sam</span><i>★★★★★</i></p>
-            <p class="quote__t" data-review-text>It sits in the notch until I actually need a level.</p>
-          </article>
-          <article class="quote" data-review>
-            <p class="quote__who"><span data-review-name>Priya</span><i>★★★★★</i></p>
-            <p class="quote__t" data-review-text>Mute one app. Everything else is left alone.</p>
-          </article>
-          <article class="quote" data-review>
-            <p class="quote__who"><span data-review-name>Chris</span><i>★★★★★</i></p>
-            <p class="quote__t" data-review-text>A month on this Mac before it asked for anything.</p>
-          </article>
-          <article class="quote" data-review>
-            <p class="quote__who"><span data-review-name>Alex</span><i>★★★★★</i></p>
-            <p class="quote__t" data-review-text>Quit NotchPanel and every app is loud again.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="start" id="license">
-      <div class="wrap">
-        <h2 class="start__h">
-          Open the notch
-          <span class="toggle toggle--lg toggle--start"><i>Free</i></span>
-        </h2>
-        <p class="sec__p">Thirty days on this Mac. No account. When the month ends, volume changes wait for a key.</p>
-        <div class="dark">
-          <p class="sale" id="sale" hidden>
-            <span class="sale__badge" data-sale-label>End of year sale</span>
-            <span class="sale__off">50% off</span>
-          </p>
-          <h3>
-            <span class="price-pair">
-              <s class="price-was" data-compare-at hidden>$18</s>
-              <span class="toggle toggle--lg"><i data-price>$9</i></span>
-            </span>
-            once
-          </h3>
-          <p class="dark__sub">Polar emails the key as soon as the payment goes through. It is in the customer portal too. Paste it in the mixer and press Activate.</p>
-          <p class="countdown" id="countdown" hidden aria-live="polite">
-            <span class="countdown__label">Sale ends in</span>
-            <span class="countdown__time" data-countdown>0d 00:00:00</span>
-          </p>
-          <div class="dark__btns">
-            <a class="lbtn lbtn--inverse lbtn--large" data-purchase data-purchase-label href="https://buy.polar.sh/polar_cl_wA4HPvbp23HP83EzhjWAZaiet5o5WvTCyLLWj2Q6LnB">Buy for $9</a>
-            <button type="button" class="dark__link" data-download>Start the trial</button>
-          </div>
-          <p class="dark__fine">If macOS says the app is from an unidentified developer, right-click NotchPanel and choose Open.</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="ftr">
-    <div class="ftr-top">
-      <div class="ftr-brand-col">
-        <p class="ftr-brand">NotchPanel is a per-app volume mixer for the Mac notch. Thirty days free, then one payment.</p>
-        <p class="ftr-copy">© 2026 NotchPanel</p>
-      </div>
-      <div class="ftr-cols">
-        <div class="ftr-col">
-          <h4>Product</h4>
-          <a class="ftr-link" href="#mixer">Mixer</a>
-          <a class="ftr-link" href="#how">How it works</a>
-          <a class="ftr-link" href="#reviews">Reviews</a>
-          <a class="ftr-link" href="#license">License</a>
-        </div>
-        <div class="ftr-col">
-          <h4>Explore</h4>
-          <a class="ftr-link" href="/explore">Company</a>
-          <a class="ftr-link" href="/explore/products">Products</a>
-          <a class="ftr-link" href="/explore/advertising">Advertising</a>
-          <a class="ftr-link" href="/explore/accessibility">Accessibility</a>
-          <a class="ftr-link" href="/help">Help Center</a>
-          <a class="ftr-link" href="https://github.com/NotchPanel/NotchPanel">GitHub</a>
-          <a class="ftr-link" href="mailto:support@notchpanel.com">support@notchpanel.com</a>
-        </div>
-        <div class="ftr-col">
-          <h4>Legal</h4>
-          <a class="ftr-link" href="/legal/principles-of-content-protection">Content protection</a>
-          <a class="ftr-link" href="/legal/terms">Terms of Service</a>
-          <a class="ftr-link" href="/legal/privacy">Privacy &amp; cookies</a>
-          <a class="ftr-link" href="/legal/privacy-choices">Privacy choices</a>
-          <a class="ftr-link" href="/legal/takedown">Notice &amp; takedown</a>
-          <a class="ftr-link" href="/legal/disclosure">Responsible disclosure</a>
-          <a class="ftr-link" href="/legal/content-moderation">Content moderation</a>
-          <a class="ftr-link" href="/legal/advertising">Advertising terms</a>
-          <a class="ftr-link" href="/legal/law-enforcement">Law enforcement</a>
-          <a class="ftr-link" href="/legal/dsa-transparency">DSA transparency</a>
-          <a class="ftr-link" href="/legal/subprocessors">Sub-processors</a>
-        </div>
-      </div>
-    </div>
-    <div class="ftr-giant" aria-hidden="true"><span>NotchPanel</span></div>
-  </footer>
-
-  <dialog id="install" aria-labelledby="install-title">
-    <form method="dialog">
-      <button class="close" value="cancel" aria-label="Close">Close</button>
-    </form>
-    <p class="step__num">Install</p>
-    <h2 id="install-title">Three ways onto this Mac.</h2>
-    <ol class="ways">
-      <li>
-        <h3>Direct download</h3>
-        <a class="repo" href="/NotchPanel.zip?v=trial">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path fill="none" stroke="currentColor" stroke-width="2" d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14"/>
-          </svg>
-          <span>NotchPanel.zip</span>
-        </a>
-        <p class="fine">Unzip, then open NotchPanel. Right-click → Open the first time if macOS asks.</p>
-      </li>
-      <li>
-        <h3>Terminal</h3>
-        <div class="command">
-          <span class="command__prompt">$</span>
-          <code>curl -L https://notchpanel.com/NotchPanel.zip -o NotchPanel.zip && unzip -o NotchPanel.zip</code>
-          <button type="button" class="command__copy" data-copy="curl -L https://notchpanel.com/NotchPanel.zip -o NotchPanel.zip && unzip -o NotchPanel.zip" aria-label="Copy command">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-              <path d="M5 15V5a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" stroke-width="2"/>
-            </svg>
-          </button>
-        </div>
-      </li>
-      <li>
-        <h3>GitHub</h3>
-        <a class="repo" href="https://github.com/NotchPanel/NotchPanel">
-          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
-            <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
-          </svg>
-          <span>NotchPanel/NotchPanel</span>
-        </a>
-      </li>
-    </ol>
-  </dialog>
-
-  <script type="module" src="app.js?v=13"></script>
+ <script type="module" src="app.js?v=20"></script>
+ <script src="/analytics.js?v=3" defer></script>
+ <script src="/cookie-consent.js?v=2" defer></script>
 </body>
 </html>

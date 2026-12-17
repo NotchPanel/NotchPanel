@@ -3,11 +3,15 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Help Center · NotchPanel</title>
-<meta name="description" content="Help for NotchPanel Share, downloads, companion, and the Mac app."/>
-<link rel="icon" href="/media/icon.png?v=3"/>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="/legal-docs.css"/>
+<title>Help Center · NotchPanel MacBook Notch App</title>
+<meta name="description" content="Help for NotchPanel: MacBook notch controls, macOS volume mixer, Worldwide Share, Companion, Homebrew install, and licenses."/>
+<link rel="canonical" href="https://notchpanel.com/help"/>
+<meta name="robots" content="index,follow"/>
+<link rel="icon" type="image/png" sizes="48x48" href="/media/favicon-48.png?v=7"/>
+ <link rel="icon" type="image/png" sizes="64x64" href="/media/favicon-64.png?v=7"/>
+ <link rel="icon" type="image/png" sizes="32x32" href="/media/favicon-32.png?v=7"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/legal-docs.css?v=6"/>
 <style>
   .help-grid {
     display: grid;
@@ -19,25 +23,26 @@
     display: block;
     padding: 18px 16px;
     border-radius: 14px;
-    background: #f7f7f7;
-    border: 1px solid #e8e8e8;
+    background: #141414;
+    border: 1px solid rgba(255,255,255,0.08);
     color: inherit;
     text-decoration: none;
   }
-  .help-card:hover { background: #f0f0f0; text-decoration: none; }
-  .help-card strong { display: block; margin-bottom: 6px; color: #161616; }
-  .help-card span { color: #676767; font-size: 14px; }
+  .help-card:hover { background: #1a1a1a; text-decoration: none; }
+  .help-card strong { display: block; margin-bottom: 6px; color: #fff; }
+  .help-card span { color: rgba(255,255,255,0.55); font-size: 14px; }
   @media (max-width: 640px) { .help-grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/"><img src="/media/icon.png?v=3" width="28" height="28" alt=""/>NotchPanel</a>
+    <a class="brand" href="/"><img src="/media/new-logo-with-text.png?v=2" height="32" alt="NotchPanel"/></a>
     <nav class="nav" aria-label="Primary">
-      <a href="/explore/products">Products</a>
-      <a href="/#license">Pricing</a>
+      <a href="/#features">Features</a>
+      <a href="/#plans">Pricing</a>
       <a href="/help">Help</a>
-      <a class="btn" href="/#hero">Download</a>
+      <a href="/legal/terms">Legal</a>
+      <a class="btn" href="/#hero">Install free</a>
     </nav>
   </header>
 
@@ -67,7 +72,7 @@
           <strong>Content protection</strong>
           <span>Ownership, AI, sales, and security principles.</span>
         </a>
-        <a class="help-card" href="/explore/accessibility">
+        <a class="help-card" href="/accessibility">
           <strong>Accessibility</strong>
           <span>Our commitment and how to report barriers.</span>
         </a>
@@ -82,7 +87,9 @@
       <p>Links expire on purpose. If a download fails, ask the sender to share again or check that the transfer was not revoked.</p>
 
       <h2>Mac app</h2>
-      <p>Download from <a href="/#hero">notchpanel.com</a>. On first launch, macOS may ask you to allow System Audio Recording for per-app volume. Clipboard, Files, Share, and Companion live in the notch shelf modules.</p>
+      <p>Free install (recommended): <code>brew install --cask notchpanel/notchpanel/notchpanel</code>. Also: <code>npm install -g @notchpanel/notchpanel &amp;&amp; notchpanel</code>, or the <a href="https://github.com/NotchPanel/NotchPanel/releases/latest">GitHub release</a>, or <strong>NotchPanel.dmg</strong> from <a href="/#hero">notchpanel.com</a>.</p>
+      <p><strong>DMG users must allow the app on Mac:</strong> right-click NotchPanel → Open → Open, or System Settings → Privacy &amp; Security → Open Anyway. Homebrew clears quarantine for you.</p>
+      <p>Pay from the site or Polar, then paste the key in the app under Help → Activation. Teams: <a href="/enterprise">Contact sales</a>. On first launch, macOS may also ask to allow System Audio Recording for per-app volume.</p>
 
       <h2>Companion</h2>
       <p>Open the Companion module in the app, scan the QR (works on any network via notchpanel.com), and leave the Mac session running while you adjust volume from your phone.</p>
@@ -97,26 +104,28 @@
       <div class="f-grid">
         <div>
           <h4>Products</h4>
-          <a href="/explore/products">Overview</a>
+          <a href="/">Overview</a>
           <a href="/">NotchPanel</a>
-          <a href="/#license">Pricing</a>
+          <a href="/#plans">Pricing</a>
         </div>
         <div>
           <h4>Resources</h4>
           <a href="/help">Help Center</a>
-          <a href="/explore/accessibility">Accessibility</a>
+          <a href="/accessibility">Accessibility</a>
           <a href="/report">Report a transfer</a>
         </div>
         <div>
           <h4>About</h4>
-          <a href="/explore">Explore</a>
-          <a href="/explore/advertising">Advertising</a>
+          <a href="/">Home</a>
+          <a href="/legal/advertising">Advertising</a>
         </div>
         <div>
           <h4>Legal</h4>
           <a href="/legal/terms">Terms</a>
           <a href="/legal/privacy">Privacy</a>
         </div>
+      </div>      <div class="f-logo" aria-hidden="true">
+        <img src="/media/footer-logo-white.png?v=1" width="1400" height="302" alt="" />
       </div>
       <div class="f-bottom">
         <div>©2026 NotchPanel</div>
@@ -127,5 +136,7 @@
       </div>
     </div>
   </footer>
+  <script src="/analytics.js?v=3" defer></script>
+ <script src="/cookie-consent.js?v=2" defer></script>
 </body>
 </html>

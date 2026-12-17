@@ -11,7 +11,7 @@
     "directory": "./site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/t/*", "/c/*"]
+    "run_worker_first": ["/api/*", "/activate", "/activate/", "/t/*", "/c/*", "/mcp", "/mcp/", "/.well-known/mcp-registry-auth", "/NotchPanel.zip", "/MacSound.zip"]
   },
   "r2_buckets": [
     {
@@ -26,7 +26,10 @@
   "vars": {
     "PUBLIC_BASE": "https://notchpanel.com",
     "ZOHO_FROM": "noreply@notchpanel.com",
-    "MAX_BYTES": "104857600",
-    "DEFAULT_TTL_SECONDS": "604800"
+    "MAX_BYTES": "2147483648",
+    "DEFAULT_TTL_SECONDS": "604800",
+    "POLAR_API_BASE": "https://api.polar.sh",
+    "POLAR_BENEFIT_ID": "d4665e42-bf41-45cc-aa2e-2822c9ed929c",
+    "POLAR_PORTAL_URL": "https://polar.sh/causq/portal"
   }
 }

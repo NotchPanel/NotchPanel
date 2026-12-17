@@ -25,6 +25,7 @@ struct ShareView: View {
             header
             modePicker
             if mode == .worldwide {
+                storageRow
                 passwordRow
                 emailsRow
             }
@@ -124,6 +125,40 @@ struct ShareView: View {
         .padding(.bottom, 4)
     }
 
+    private var storageRow: some View {
+        let used = cloud.usedBytes
+        let pool = cloud.poolBytes
+        let fraction = pool > 0 ? min(1, Double(used) / Double(pool)) : 0
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Worldwide storage")
+                    .font(.system(size: 11, weight: .medium))
+                Spacer(minLength: 8)
+                Text(cloud.usageLine)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.08))
+                    Capsule()
+                        .fill(Color.accentColor.opacity(0.85))
+                        .frame(width: max(4, geo.size.width * fraction))
+                }
+            }
+            .frame(height: 4)
+            if !LicenseCenter.isLicensed {
+                Text("Buy a license for 2 GB and no per-file cap beyond that pool.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, NotchMetrics.contentInset)
+        .padding(.bottom, 8)
+    }
+
     private var passwordRow: some View {
         HStack(spacing: 8) {
             Group {
@@ -171,7 +206,7 @@ struct ShareView: View {
                 .font(.system(size: 13, weight: .medium))
             Text(
                 mode == .worldwide
-                    ? "Drop files here, set a password, add emails if you want, then Send."
+                    ? "Drop files here. Free worldwide Share is \(CloudShare.formatBytes(LicenseCenter.freeSharePoolBytes)); a license unlocks 2 GB."
                     : "Drop files here, then create a Wi‑Fi link for devices on your network."
             )
             .font(.system(size: 11))

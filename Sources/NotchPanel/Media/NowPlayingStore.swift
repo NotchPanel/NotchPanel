@@ -28,6 +28,7 @@ final class NowPlayingStore: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        timer?.tolerance = 0.5
         refresh()
     }
 
@@ -83,7 +84,7 @@ final class NowPlayingStore: ObservableObject {
 
     private func refresh() {
         guard let getNowPlaying else {
-            info = NowPlayingInfo()
+            if info != NowPlayingInfo() { info = NowPlayingInfo() }
             return
         }
         getNowPlaying { [weak self] raw in
@@ -95,7 +96,7 @@ final class NowPlayingStore: ObservableObject {
 
     private func apply(_ raw: Any?) {
         guard let dict = raw as? [String: Any] else {
-            info = NowPlayingInfo()
+            if info != NowPlayingInfo() { info = NowPlayingInfo() }
             return
         }
         func string(_ key: String) -> String {
@@ -109,12 +110,13 @@ final class NowPlayingStore: ObservableObject {
         let rate = (dict["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? Double)
             ?? (dict["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? NSNumber)?.doubleValue
             ?? 0
-        info = NowPlayingInfo(
+        let next = NowPlayingInfo(
             title: title.isEmpty ? "Not playing" : title,
             artist: artist,
             album: album,
             isPlaying: rate > 0.01,
             bundleID: bundle
         )
+        if next != info { info = next }
     }
 }
