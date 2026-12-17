@@ -4,7 +4,7 @@ const NAV = [
  { label: "Share", href: "#share" },
  { label: "Plans", href: "#plans" },
  { label: "Help", href: "/help" },
- { label: "License", href: "#license" },
+ { label: "License", href: "#pricing" },
  { label: "Enterprise", href: "/enterprise" },
 ];
 

@@ -4,8 +4,8 @@
   "saleLabel": "End of year sale",
   "saleEnds": "2027-01-13T18:29:59.000Z",
   "checkoutURL": "https://buy.polar.sh/polar_cl_wA4HPvbp23HP83EzhjWAZaiet5o5WvTCyLLWj2Q6LnB",
-  "downloadURL": "/NotchPanel.dmg?v=trial",
-  "appVersion": "1.4.1",
+  "downloadURL": "/NotchPanel.dmg?v=1.4.2",
+  "appVersion": "1.4.2",
   "brewInstall": "brew install --cask notchpanel/notchpanel/notchpanel",
   "npmInstall": "npm install -g @notchpanel/notchpanel && notchpanel",
   "githubReleases": "https://github.com/NotchPanel/NotchPanel/releases/latest"

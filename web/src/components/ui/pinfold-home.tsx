@@ -1119,6 +1119,7 @@ function Pricing() {
 
  return (
  <section id="pricing" className="scroll-mt-20 px-5 py-16 sm:px-6">
+ <div id="license" className="relative -top-20 h-0 w-0 overflow-hidden" aria-hidden="true" />
  <div className="mx-auto max-w-[1100px]">
  <div className="mx-auto max-w-[560px] text-center">
  <h2 className="font-[family-name:var(--np-display)] text-[clamp(1.75rem,4vw,2.5rem)] font-bold tracking-[-0.03em] text-white">

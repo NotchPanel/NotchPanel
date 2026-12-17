@@ -91,7 +91,11 @@ struct MoreView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
             Button {
-                NSWorkspace.shared.open(URL(string: "https://notchpanel.com/#license")!)
+                // Manage → Polar customer portal. Buy → checkout (landing #license is empty).
+                let url = licenses.hasKey
+                    ? "https://polar.sh/causq/portal"
+                    : "https://buy.polar.sh/polar_cl_wA4HPvbp23HP83EzhjWAZaiet5o5WvTCyLLWj2Q6LnB"
+                NSWorkspace.shared.open(URL(string: url)!)
             } label: {
                 HStack(spacing: 4) {
                     Text(licenses.hasKey ? "Manage license" : "Get a license")
