@@ -240,6 +240,10 @@ final class NotchEarChrome: NSView {
         endShelfAnimation()
         shelfHeld = false
         trackHost = false
+        releaseContent()
+        if window != nil {
+            applyShelf(bounds)
+        }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -443,7 +447,8 @@ final class AppController: NSObject {
         IslandChrome.shared.$activeModule
             .dropFirst()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.layout(animated: true) }
+            // Module swaps only change height; never run the open/close shelf path.
+            .sink { [weak self] _ in self?.layout(animated: false) }
             .store(in: &cancellables)
         ClipboardStore.shared.objectWillChange
             .receive(on: DispatchQueue.main)
@@ -456,13 +461,6 @@ final class AppController: NSObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard IslandChrome.shared.activeModule == .files else { return }
-                self?.layout(animated: true)
-            }
-            .store(in: &cancellables)
-        NotchInboxStore.shared.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard IslandChrome.shared.activeModule == .alerts else { return }
                 self?.layout(animated: true)
             }
             .store(in: &cancellables)
@@ -550,7 +548,7 @@ final class AppController: NSObject {
     }
 
     @objc private func openAlerts() {
-        IslandChrome.shared.activeModule = .alerts
+        // A tapped macOS banner just opens the shelf where it was.
         engine.isExpanded = true
         layout(animated: true)
     }
@@ -646,35 +644,40 @@ final class AppController: NSObject {
                 showsNotice: notice
             )
         case .clipboard:
-            return NotchMetrics.moduleShelfHeight(
-                itemCount: ClipboardStore.shared.items.count,
-                showsNotice: notice
-            )
+            let count = ClipboardStore.shared.items.count
+            if count == 0 {
+                return NotchMetrics.fixedModuleHeight(220, showsNotice: notice)
+            }
+            return NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
         case .files:
-            return NotchMetrics.moduleShelfHeight(
-                itemCount: max(FileTrayStore.shared.items.count, 1),
-                showsNotice: notice
-            )
-        case .alerts:
-            return NotchMetrics.moduleShelfHeight(
-                itemCount: NotchInboxStore.shared.items.count,
-                showsNotice: notice
-            )
+            let count = FileTrayStore.shared.items.count
+            if count == 0 {
+                return NotchMetrics.fixedModuleHeight(220, showsNotice: notice)
+            }
+            return NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
+        case .more:
+            return NotchMetrics.fixedModuleHeight(300, showsNotice: notice)
         case .media:
-            return NotchMetrics.fixedModuleHeight(168, showsNotice: notice)
+            return NotchMetrics.fixedModuleHeight(248, showsNotice: notice)
         case .share:
-            // Header + Worldwide/LAN picker + password + emails + list/empty.
-            let count = max(
+            // Header + mode + storage + options + drop zone / rows.
+            // Sized for Worldwide chrome; Wi‑Fi is shorter and just has spare room.
+            let items =
                 FileTrayStore.shared.items.count
-                    + CloudShare.shared.links.count
-                    + LocalHub.shared.shareLinks.count,
-                1
-            )
-            let list = NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
-            let shareChrome: CGFloat = 36 + 34 + 34 // mode picker + password + emails
-            return list + shareChrome
+                + CloudShare.shared.links.count
+                + LocalHub.shared.shareLinks.count
+            let chrome: CGFloat = 28 + 40 + 56 + 78
+            let list: CGFloat = items == 0
+                ? 160
+                : min(CGFloat(items) * 58 + 24, NotchMetrics.maxList)
+            return NotchMetrics.lip
+                + NotchMetrics.moduleSwitcher
+                + chrome
+                + list
+                + NotchMetrics.footer
+                + (notice ? NotchMetrics.notice : 0)
         case .companion:
-            return NotchMetrics.fixedModuleHeight(380, showsNotice: notice)
+            return NotchMetrics.fixedModuleHeight(368, showsNotice: notice)
         }
     }
 
@@ -686,7 +689,9 @@ final class AppController: NSObject {
         guard animated, (current != frame || interrupting), current.width > 1, current.height > 1 else {
             shapeView.cancelShelfAnimation()
             IslandChrome.shared.shelfIdle = true
+            IslandChrome.shared.shelfReady = true
             setPanelFrame(frame)
+            shapeView.syncShelfToBounds()
             return
         }
 

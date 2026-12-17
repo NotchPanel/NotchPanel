@@ -205,7 +205,6 @@ final class NotchNotificationDelegate: NSObject, UNUserNotificationCenterDelegat
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         Task { @MainActor in
-            IslandChrome.shared.activeModule = .alerts
             // Expand if the mixer engine is reachable via a soft notification.
             NotificationCenter.default.post(name: .macSoundOpenAlerts, object: nil)
         }

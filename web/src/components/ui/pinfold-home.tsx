@@ -1312,7 +1312,7 @@ function FazierBadge() {
       target="_blank"
       rel="noopener"
       aria-label="NotchPanel launched on Fazier"
-      className="inline-flex items-center rounded-[10px] transition hover:opacity-90"
+      className="inline-flex shrink-0 items-center transition hover:opacity-90"
     >
       <img
         src="https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=dark"
@@ -1320,7 +1320,29 @@ function FazierBadge() {
         width={103}
         height={44}
         loading="lazy"
-        className="block h-[44px] w-auto"
+        className="block h-10 w-auto"
+      />
+    </a>
+  );
+}
+
+/** LaunchIgniter badge (required for free LaunchIgniter launches). */
+function LaunchIgniterBadge() {
+  return (
+    <a
+      href="https://launchigniter.com/product/notchpanel?ref=badge-notchpanel"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="NotchPanel on LaunchIgniter"
+      className="inline-flex shrink-0 items-center transition hover:opacity-90"
+    >
+      <img
+        src="https://launchigniter.com/api/badge/notchpanel?theme=dark"
+        alt="Featured on LaunchIgniter"
+        width={212}
+        height={55}
+        loading="lazy"
+        className="block h-10 w-auto"
       />
     </a>
   );
@@ -1329,15 +1351,15 @@ function FazierBadge() {
 function SiteFooter() {
   return (
     <footer className="border-t border-white/[0.08] px-5 pb-10 pt-12 sm:px-6">
-      <div className="mx-auto flex max-w-[1100px] flex-col gap-10 lg:grid lg:grid-cols-[1.2fr_repeat(3,1fr)] lg:gap-10">
-        <div>
+      <div className="mx-auto flex max-w-[1100px] flex-col gap-10 lg:grid lg:grid-cols-[minmax(280px,1.35fr)_repeat(3,1fr)] lg:gap-10">
+        <div className="min-w-0">
           <a href="/" className="inline-flex items-center gap-2.5 no-underline">
             <BrandMark size={32} />
             <span className="font-[family-name:var(--np-display)] text-[15px] font-semibold text-white">
               NotchPanel
             </span>
           </a>
-          <p className="mt-3 max-w-[260px] text-[13px] leading-relaxed text-white/45">
+          <p className="mt-3 max-w-[280px] text-[13px] leading-relaxed text-white/45">
             Share from the Mac notch. Reach anyone.
           </p>
           <button
@@ -1349,9 +1371,12 @@ function SiteFooter() {
             Install
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-col items-start gap-3">
             <ProductHuntBadge />
-            <FazierBadge />
+            <div className="flex flex-nowrap items-center gap-2.5">
+              <FazierBadge />
+              <LaunchIgniterBadge />
+            </div>
           </div>
         </div>
 
