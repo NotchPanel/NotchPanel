@@ -34,6 +34,8 @@ final class ClipboardStore: ObservableObject {
     @Published private(set) var items: [ClipboardItem] = []
     /// Which history row should show a brief “Copied” confirmation.
     @Published private(set) var copiedItemID: String?
+    /// Bumps on every successful pasteboard capture (including duplicates). Used by onboarding.
+    @Published private(set) var ingestTick: Int = 0
 
     private var timer: Timer?
     private var copiedClear: DispatchWorkItem?
@@ -131,6 +133,8 @@ final class ClipboardStore: ObservableObject {
         guard count != lastChangeCount else { return }
         lastChangeCount = count
         guard let captured = capture(from: board) else { return }
+        // Always signal a capture — duplicates skip the list but still count for tours.
+        ingestTick &+= 1
         if let first = items.first, first.isDuplicate(of: captured) { return }
         items.insert(captured, at: 0)
         while items.count > limit {

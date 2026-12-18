@@ -20,10 +20,11 @@ struct FileTrayView: View {
                         }
                     }
                     .padding(.horizontal, NotchMetrics.contentInset)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, NotchMetrics.scrollBottomInset)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollContentBackground(.hidden)
+                .notchScrollBottomFade()
                 .frame(maxHeight: .infinity)
             }
         }

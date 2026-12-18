@@ -37,24 +37,32 @@ struct MoreView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                HStack(alignment: .top, spacing: 28) {
-                    licenseColumn
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                    helpColumn
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    HStack(alignment: .top, spacing: 28) {
+                        licenseColumn
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        helpColumn
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                    linksRow
                 }
-                linksRow
-                bottomRow
+                .padding(.horizontal, NotchMetrics.contentInset)
+                .padding(.top, 6)
+                .padding(.bottom, 8)
             }
-            .padding(.horizontal, NotchMetrics.contentInset)
-            .padding(.top, 6)
-            .padding(.bottom, 4)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollContentBackground(.hidden)
+            .frame(maxHeight: .infinity)
+
+            // Keep Quit above the shelf’s bottom corner mask (not inside the scroll).
+            bottomRow
+                .padding(.horizontal, NotchMetrics.contentInset)
+                .padding(.top, 4)
+                .padding(.bottom, 18)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollContentBackground(.hidden)
         .task { await licenses.refresh() }
     }
 
@@ -124,6 +132,24 @@ struct MoreView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            Button {
+                OnboardingStore.shared.replayTour()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("Replay tour")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(Capsule(style: .continuous).fill(Color.white.opacity(0.12)))
+                .contentShape(Capsule(style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+            .help("Walk through each NotchPanel tab again")
         }
     }
 
@@ -136,25 +162,28 @@ struct MoreView: View {
     }
 
     private var bottomRow: some View {
-        HStack {
+        HStack(spacing: 10) {
             Text("Audio, clipboard and files never leave this Mac unless you share them.")
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
-                .lineLimit(1)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button { NSApp.terminate(nil) } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "power")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 10, weight: .semibold))
                     Text("Quit")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 11, weight: .semibold))
                 }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 10)
-                .frame(height: 24)
-                .background(Capsule(style: .continuous).fill(Color.white.opacity(0.07)))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 12)
+                .frame(height: 26)
+                .background(Capsule(style: .continuous).fill(Color.white.opacity(0.12)))
+                .contentShape(Capsule(style: .continuous))
             }
             .buttonStyle(.plain)
+            .help("Quit NotchPanel")
         }
     }
 

@@ -16,6 +16,15 @@ enum NotchMetrics {
     static let lip: CGFloat = 32
     /// Body width. The open frame adds the top bulges on both sides.
     static let expandedWidth: CGFloat = 600
+    /// Share Worldwide split (controls | files) needs a wider shelf.
+    static let shareExpandedWidth: CGFloat = 780
+
+    static func expandedWidth(for module: IslandModule) -> CGFloat {
+        switch module {
+        case .share: return shareExpandedWidth
+        default: return expandedWidth
+        }
+    }
     /// How far the bottom corners round once the notch has grown open.
     static let expandedCorner: CGFloat = 48
     /// Text and sliders stay inside the curves, with the same inset on both sides.
@@ -120,6 +129,28 @@ enum NotchMetrics {
 
     static func fixedModuleHeight(_ body: CGFloat, showsNotice: Bool) -> CGFloat {
         lip + moduleSwitcher + body + footer + (showsNotice ? notice : 0)
+    }
+
+    /// Extra scroll inset so the last row can clear the shelf’s rounded bottom.
+    static let scrollBottomInset: CGFloat = 36
+    /// Fade height where half-scrolled rows ease out instead of a hard clip line.
+    static let scrollBottomFade: CGFloat = 28
+}
+
+extension View {
+    /// Soften the rectangular ScrollView clip against the shelf’s rounded bottom.
+    func notchScrollBottomFade(_ height: CGFloat = NotchMetrics.scrollBottomFade) -> some View {
+        mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(
+                    colors: [.black, .clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: height)
+            }
+        }
     }
 }
 
@@ -285,30 +316,48 @@ struct NotchRootView: View {
 struct IslandView: View {
     @ObservedObject var engine: MixerEngine
     @ObservedObject private var chrome = IslandChrome.shared
+    @ObservedObject private var onboarding = OnboardingStore.shared
 
     var body: some View {
-        VStack(spacing: 0) {
-            moduleSwitcher
-            Group {
-                switch chrome.activeModule {
-                case .volume:
-                    mixerBody
-                case .clipboard:
-                    ClipboardView()
-                case .files:
-                    FileTrayView()
-                case .media:
-                    MediaView()
-                case .share:
-                    ShareView()
-                case .companion:
-                    CompanionView()
-                case .more:
-                    MoreView()
+        Group {
+            if onboarding.isWelcome {
+                OnboardingWelcomeView()
+            } else {
+                VStack(spacing: 0) {
+                    moduleSwitcher
+                    if onboarding.isPickingTab {
+                        OnboardingTabCallout()
+                    } else if onboarding.isTouring {
+                        OnboardingTourTip()
+                    }
+                    ZStack {
+                        Group {
+                            switch chrome.activeModule {
+                            case .volume:
+                                mixerBody
+                            case .clipboard:
+                                ClipboardView()
+                            case .files:
+                                FileTrayView()
+                            case .media:
+                                MediaView()
+                            case .share:
+                                ShareView()
+                            case .companion:
+                                CompanionView()
+                            case .more:
+                                MoreView()
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .opacity(onboarding.isPickingTab ? 0.42 : 1)
+
+                        OnboardingPickOverlay()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    footer
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -317,7 +366,10 @@ struct IslandView: View {
         HStack(spacing: 4) {
             ForEach(IslandModule.allCases) { module in
                 let selected = chrome.activeModule == module
+                let tourTarget = onboarding.highlightedModule == module
+                let tourLocked = onboarding.isTouring && !tourTarget
                 Button {
+                    if onboarding.handleTabClick(module) { return }
                     // Do not spring the whole shelf — AppKit resizes the panel on
                     // module change, and a SwiftUI layout animation pulls the top
                     // down for a frame (white menu bar flash).
@@ -327,30 +379,39 @@ struct IslandView: View {
                         chrome.activeModule = module
                     }
                 } label: {
-                    Image(systemName: selected ? module.symbolSelected : module.symbol)
-                        .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                    Image(systemName: selected || tourTarget ? module.symbolSelected : module.symbol)
+                        .font(.system(size: 13, weight: selected || tourTarget ? .semibold : .regular))
                         .symbolRenderingMode(.monochrome)
-                        .foregroundStyle(Color.white.opacity(selected ? 0.95 : 0.55))
+                        .foregroundStyle(Color.white.opacity(
+                            tourTarget ? 0.98 : (tourLocked ? 0.22 : (selected ? 0.95 : 0.55))
+                        ))
                         .frame(maxWidth: .infinity)
                         .frame(height: 32)
                         .contentShape(Rectangle())
                         .background {
                             Capsule(style: .continuous)
                                 .fill(Color.white.opacity(
-                                    selected
-                                        ? (chrome.fileDragActive && module.acceptsFileDrop ? 0.2 : 0.12)
-                                        : 0
+                                    tourTarget && onboarding.isPickingTab
+                                        ? 0.16
+                                        : (tourTarget
+                                            ? 0.14
+                                            : (selected
+                                                ? (chrome.fileDragActive && module.acceptsFileDrop ? 0.2 : 0.12)
+                                                : 0))
                                 ))
-                                .animation(.spring(response: 0.28, dampingFraction: 0.78), value: selected)
+                                .animation(.easeOut(duration: 0.2), value: selected || tourTarget)
                         }
+                        .modifier(OnboardingTabPulse(active: tourTarget && onboarding.isPickingTab))
                 }
                 .buttonStyle(.plain)
-                .help(module.title)
+                .disabled(tourLocked)
+                .help(tourLocked ? "Finish this step first" : module.title)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityLabel(module.title)
                 // Dragging across tabs opens each module so the drop lands in the right section.
                 .onDrop(of: [.fileURL], isTargeted: moduleDropTarget(module)) { providers in
                     guard module.acceptsFileDrop else { return false }
+                    if onboarding.isTouring, onboarding.highlightedModule != module { return false }
                     chrome.activeModule = module
                     return FileTrayStore.shared.ingestProviders(providers)
                 }
@@ -397,9 +458,11 @@ struct IslandView: View {
                             AppRow(engine: engine, app: app, meter: engine.meters[app.id] ?? 0)
                         }
                     }
+                    .padding(.bottom, NotchMetrics.scrollBottomInset)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollContentBackground(.hidden)
+                .notchScrollBottomFade()
                 .frame(maxHeight: .infinity)
             }
         }

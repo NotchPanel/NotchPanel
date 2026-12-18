@@ -323,14 +323,11 @@ final class NotchEarChrome: NSView {
             glassView.frame = bounds
             addSubview(glassView, positioned: .below, relativeTo: nil)
         }
-        rimLayer.fillColor = nil
-        rimLayer.strokeColor = NSColor.white.withAlphaComponent(0.13).cgColor
-        rimLayer.lineWidth = 1
-        rimLayer.zPosition = 50
-        if rimLayer.mask !== rimMask { rimLayer.mask = rimMask }
-        rimLayer.opacity = glassActive ? 1 : 0
-        if rimLayer.superlayer !== layer {
-            layer.addSublayer(rimLayer)
+        // No rim stroke: the bottom edge of the path is a long flat segment between
+        // the corner arcs, and reads as a hard white hairline under the shelf.
+        rimLayer.opacity = 0
+        if rimLayer.superlayer !== nil {
+            rimLayer.removeFromSuperlayer()
         }
         maskLayer.fillColor = NSColor.black.cgColor
         if layer.mask !== maskLayer {
@@ -339,14 +336,12 @@ final class NotchEarChrome: NSView {
         let scale = window?.backingScaleFactor ?? 2
         fillLayer.contentsScale = scale
         maskLayer.contentsScale = scale
-        rimLayer.contentsScale = scale
     }
 
     private func applyGlass() {
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.2)
         fillLayer.fillColor = NSColor.black.withAlphaComponent(glassActive ? 0 : 1).cgColor
-        rimLayer.opacity = glassActive ? 1 : 0
         CATransaction.commit()
         if glassActive { glassView.isHidden = false }
         NSAnimationContext.runAnimationGroup { context in
@@ -367,10 +362,6 @@ final class NotchEarChrome: NSView {
         CATransaction.setDisableActions(true)
         fillLayer.frame = bounds
         fillLayer.path = NotchMetrics.earCGPath(in: rect, yDown: false, flushTop: flushTop)
-        rimLayer.frame = bounds
-        rimLayer.path = fillLayer.path
-        // No hairline across the top: it would outline the notch and cut the shelf off from the bezel.
-        rimMask.frame = CGRect(x: 0, y: 0, width: bounds.width, height: max(0, rect.maxY - NotchMetrics.lip))
         maskLayer.frame = bounds
         // The view layer's mask shares the view's coordinate space.
         maskLayer.path = NotchMetrics.earCGPath(
@@ -500,11 +491,29 @@ final class AppController: NSObject {
             object: nil
         )
 
-        let defaults = UserDefaults.standard
-        if !defaults.bool(forKey: "didShowMixer") {
+        OnboardingStore.shared.attach(engine: engine)
+        OnboardingStore.shared.prepareAtLaunch()
+        let showingWelcome = OnboardingStore.shared.shouldShowAtLaunch
+        if showingWelcome {
             engine.isExpanded = true
-            defaults.set(true, forKey: "didShowMixer")
+            OnboardingStore.shared.beginWelcome()
         }
+
+        OnboardingStore.shared.$phase
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] phase in
+                self?.layout(animated: false)
+                // Leave welcome before System Audio / LAN prompts so they don’t cover hello.
+                if case .welcome = phase { return }
+                self?.startPermissionSensitiveServices(afterWelcome: true)
+            }
+            .store(in: &cancellables)
+        OnboardingStore.shared.$stage
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.layout(animated: false) }
+            .store(in: &cancellables)
 
         NotchInboxStore.shared.shouldBanner = { [weak engine] in
             !(engine?.isExpanded ?? false)
@@ -516,11 +525,32 @@ final class AppController: NSObject {
         CloudShare.shared.start()
         NotchInboxStore.shared.start()
         NowPlayingStore.shared.start()
-        LocalHub.shared.start()
-        engine.start()
+        if !showingWelcome {
+            startPermissionSensitiveServices(afterWelcome: false)
+        }
         layout(animated: false)
         if NotchLocator.notch() != nil {
             islandPanel.orderFrontRegardless()
+        }
+    }
+
+    /// Mixer taps and the LAN hub trigger TCC sheets; keep them off the hello animation.
+    private var permissionServicesStarted = false
+
+    private func startPermissionSensitiveServices(afterWelcome: Bool) {
+        guard !permissionServicesStarted else { return }
+        permissionServicesStarted = true
+        let boot: @MainActor () -> Void = { [weak self] in
+            guard let self else { return }
+            LocalHub.shared.start()
+            self.engine.start()
+        }
+        if afterWelcome {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
+                boot()
+            }
+        } else {
+            boot()
         }
     }
 
@@ -602,7 +632,8 @@ final class AppController: NSObject {
                 return
             }
             let reveal = !islandPanel.isVisible
-            move(to: statusFrame(width: NotchMetrics.expandedWidth, height: contentHeight()), animated: animated)
+            let width = NotchMetrics.expandedWidth(for: IslandChrome.shared.activeModule)
+            move(to: statusFrame(width: width, height: contentHeight()), animated: animated)
             if reveal { islandPanel.orderFrontRegardless() }
             return
         }
@@ -619,7 +650,8 @@ final class AppController: NSObject {
         let screen = notch.screen.frame
         guard engine.isExpanded else { return collapsedFrame(notch) }
 
-        let width = NotchMetrics.expandedWidth + NotchMetrics.islandTopRadius * 2
+        let body = NotchMetrics.expandedWidth(for: IslandChrome.shared.activeModule)
+        let width = body + NotchMetrics.islandTopRadius * 2
         let height = min(contentHeight(), screen.height - 16)
         var expandedX = notch.rect.midX - width / 2
         expandedX = min(max(expandedX, screen.minX + 6), screen.maxX - width - 6)
@@ -636,49 +668,49 @@ final class AppController: NSObject {
 
     private func contentHeight() -> CGFloat {
         let notice = engine.notice != nil
-        switch IslandChrome.shared.activeModule {
-        case .volume:
-            return NotchMetrics.expandedHeight(
-                appCount: engine.apps.count,
-                showsWarning: engine.captureWarning != nil,
-                showsNotice: notice
-            )
-        case .clipboard:
-            let count = ClipboardStore.shared.items.count
-            if count == 0 {
-                return NotchMetrics.fixedModuleHeight(220, showsNotice: notice)
-            }
-            return NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
-        case .files:
-            let count = FileTrayStore.shared.items.count
-            if count == 0 {
-                return NotchMetrics.fixedModuleHeight(220, showsNotice: notice)
-            }
-            return NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
-        case .more:
-            return NotchMetrics.fixedModuleHeight(300, showsNotice: notice)
-        case .media:
-            return NotchMetrics.fixedModuleHeight(248, showsNotice: notice)
-        case .share:
-            // Header + mode + storage + options + drop zone / rows.
-            // Sized for Worldwide chrome; Wi‑Fi is shorter and just has spare room.
-            let items =
-                FileTrayStore.shared.items.count
-                + CloudShare.shared.links.count
-                + LocalHub.shared.shareLinks.count
-            let chrome: CGFloat = 28 + 40 + 56 + 78
-            let list: CGFloat = items == 0
-                ? 160
-                : min(CGFloat(items) * 58 + 24, NotchMetrics.maxList)
-            return NotchMetrics.lip
-                + NotchMetrics.moduleSwitcher
-                + chrome
-                + list
-                + NotchMetrics.footer
-                + (notice ? NotchMetrics.notice : 0)
-        case .companion:
-            return NotchMetrics.fixedModuleHeight(368, showsNotice: notice)
+        if OnboardingStore.shared.isWelcome {
+            // Welcome: 3D hello artwork + title + Continue.
+            return NotchMetrics.lip + 320 + (notice ? NotchMetrics.notice : 0)
         }
+        let tourExtra: CGFloat = {
+            guard OnboardingStore.shared.isTouring else { return 0 }
+            if OnboardingStore.shared.isPickingTab {
+                return OnboardingStore.tourCalloutHeight
+            }
+            return OnboardingStore.tourTipHeight
+        }()
+        let base: CGFloat = {
+            switch IslandChrome.shared.activeModule {
+            case .volume:
+                return NotchMetrics.expandedHeight(
+                    appCount: engine.apps.count,
+                    showsWarning: engine.captureWarning != nil,
+                    showsNotice: notice
+                )
+            case .clipboard:
+                let count = ClipboardStore.shared.items.count
+                if count == 0 {
+                    return NotchMetrics.fixedModuleHeight(220, showsNotice: notice)
+                }
+                return NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
+            case .files:
+                let count = FileTrayStore.shared.items.count
+                if count == 0 {
+                    return NotchMetrics.fixedModuleHeight(220, showsNotice: notice)
+                }
+                return NotchMetrics.moduleShelfHeight(itemCount: count, showsNotice: notice)
+            case .more:
+                return NotchMetrics.fixedModuleHeight(340, showsNotice: notice)
+            case .media:
+                return NotchMetrics.fixedModuleHeight(248, showsNotice: notice)
+            case .share:
+                // Two-column Worldwide layout (left controls, right file lists).
+                return NotchMetrics.fixedModuleHeight(360, showsNotice: notice)
+            case .companion:
+                return NotchMetrics.fixedModuleHeight(368, showsNotice: notice)
+            }
+        }()
+        return base + tourExtra
     }
 
     private func move(to frame: NSRect, animated: Bool) {
@@ -809,6 +841,8 @@ final class AppController: NSObject {
                         IslandChrome.shared.infoOpen = false
                         return nil
                     }
+                    // Keep the shelf open through first-launch onboarding.
+                    if OnboardingStore.shared.isActive { return nil }
                     self.engine.isExpanded = false
                     self.layout(animated: true)
                     return nil
@@ -837,6 +871,8 @@ final class AppController: NSObject {
         guard engine.isExpanded else { return }
         // Keep the shelf open while a file drag is still over the island.
         if IslandChrome.shared.fileDragActive { return }
+        // First-launch welcome / tour must not dismiss on outside click.
+        if OnboardingStore.shared.isActive { return }
         let mouse = NSEvent.mouseLocation
         if islandPanel.isVisible, islandPanel.frame.contains(mouse) { return }
         // The help menu is its own window. A click inside it is not outside the mixer.

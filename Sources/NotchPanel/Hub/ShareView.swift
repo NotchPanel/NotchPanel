@@ -26,8 +26,17 @@ struct ShareView: View {
         }
     }
 
-    private var hasItems: Bool {
-        !tray.items.isEmpty || !cloud.links.isEmpty || !hub.shareLinks.isEmpty
+    /// Tray files with no worldwide link yet.
+    private var readyToSend: [TrayFile] {
+        tray.items.filter { cloud.links(forTrayItem: $0).isEmpty }
+    }
+
+    /// Worldwide Send requires a password of at least 4 characters.
+    private var passwordReady: Bool { password.count >= 4 }
+
+    /// Nudge the password field when files are queued but Send is locked.
+    private var highlightPassword: Bool {
+        mode == .worldwide && !readyToSend.isEmpty && !passwordReady
     }
 
     var body: some View {
@@ -35,42 +44,13 @@ struct ShareView: View {
             header
             modePicker
                 .padding(.top, 4)
-                .padding(.bottom, 10)
-
-            if mode == .worldwide {
-                storageCard
-                    .padding(.bottom, 10)
-                optionsCard
-                    .padding(.bottom, 10)
-            }
+                .padding(.bottom, 8)
 
             Group {
-                if !hasItems {
-                    emptyDrop
+                if mode == .worldwide {
+                    worldwideSplit
                 } else {
-                    ScrollView {
-                        LazyVStack(spacing: 6) {
-                            ForEach(tray.items) { item in
-                                trayShareRow(item)
-                            }
-                            if mode == .worldwide, !cloud.links.isEmpty {
-                                sectionLabel("Active links")
-                                ForEach(cloud.links, id: \.id) { link in
-                                    cloudLinkRow(link)
-                                }
-                            }
-                            if mode == .lan, !hub.shareLinks.isEmpty {
-                                sectionLabel("Wi‑Fi links")
-                                ForEach(hub.shareLinks) { link in
-                                    activeLinkRow(link)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, NotchMetrics.contentInset)
-                        .padding(.bottom, 16)
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .scrollContentBackground(.hidden)
+                    lanColumn
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -96,6 +76,166 @@ struct ShareView: View {
         }
         .onChange(of: dropTargeted) { _, targeted in
             if targeted { IslandChrome.shared.fileDragActive = true }
+        }
+    }
+
+    // MARK: - Worldwide split
+
+    /// Left: storage, options, drop. Right: queue + sent links.
+    private var worldwideSplit: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 10) {
+                storageCard
+                optionsCard
+                dropPanel
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
+
+            VStack(spacing: 0) {
+                filesPanel
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .padding(.horizontal, NotchMetrics.contentInset)
+        .padding(.bottom, 10)
+    }
+
+    private var dropPanel: some View {
+        VStack(spacing: 6) {
+            Image(systemName: dropTargeted ? "tray.and.arrow.down.fill" : "arrow.down.doc")
+                .font(.system(size: 20, weight: .regular))
+                .foregroundStyle(dropTargeted ? Color.accentColor : Color.secondary)
+                .symbolRenderingMode(.hierarchical)
+            Text(dropTargeted ? "Drop to add" : "Drop files")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.primary)
+            Text(
+                LicenseCenter.isLicensed
+                    ? "Then tap Send on the right."
+                    : "Free pool \(CloudShare.formatBytes(LicenseCenter.freeSharePoolBytes))."
+            )
+            .font(.system(size: 11))
+            .foregroundStyle(.tertiary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 18)
+        .padding(.horizontal, 12)
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.primary.opacity(dropTargeted ? 0.1 : 0.05))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
+                            dropTargeted ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.12),
+                            style: StrokeStyle(lineWidth: 1, dash: dropTargeted ? [] : [5, 4])
+                        )
+                )
+        }
+        .animation(.easeOut(duration: 0.15), value: dropTargeted)
+        .contentShape(Rectangle())
+    }
+
+    private var filesPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("Ready to send", count: readyToSend.count)
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    if readyToSend.isEmpty {
+                        emptyFilesNote("Nothing queued — drop files on the left")
+                    } else {
+                        ForEach(readyToSend) { item in
+                            trayShareRow(item, compact: true)
+                        }
+                    }
+
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.06))
+                        .frame(height: 1)
+                        .padding(.vertical, 6)
+
+                    sectionHeader("Sent", count: cloud.links.count)
+
+                    if cloud.links.isEmpty {
+                        emptyFilesNote("Sent links show up here")
+                    } else {
+                        ForEach(cloud.links, id: \.id) { link in
+                            cloudLinkRow(link)
+                        }
+                    }
+                }
+                .padding(.bottom, NotchMetrics.scrollBottomInset)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollContentBackground(.hidden)
+            .notchScrollBottomFade()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+        }
+    }
+
+    private func sectionHeader(_ title: String, count: Int) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+            if count > 0 {
+                Text("\(count)")
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.tertiary)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func emptyFilesNote(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(.tertiary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 2)
+    }
+
+    // MARK: - Wi‑Fi (single column)
+
+    private var lanColumn: some View {
+        Group {
+            if tray.items.isEmpty && hub.shareLinks.isEmpty {
+                emptyDrop
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        sectionHeader("Ready to share", count: tray.items.count)
+                        if tray.items.isEmpty {
+                            emptyFilesNote("Drop files to create a Wi‑Fi link")
+                        } else {
+                            ForEach(tray.items) { item in
+                                trayShareRow(item, compact: false)
+                            }
+                        }
+                        if !hub.shareLinks.isEmpty {
+                            sectionHeader("Wi‑Fi links", count: hub.shareLinks.count)
+                                .padding(.top, 6)
+                            ForEach(hub.shareLinks) { link in
+                                activeLinkRow(link)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, NotchMetrics.contentInset)
+                    .padding(.bottom, NotchMetrics.scrollBottomInset)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollContentBackground(.hidden)
+                .notchScrollBottomFade()
+            }
         }
     }
 
@@ -142,13 +282,12 @@ struct ShareView: View {
                         Text(item.rawValue)
                             .font(.system(size: 12, weight: on ? .semibold : .medium))
                     }
-                    .foregroundStyle(Color.white.opacity(on ? 0.95 : 0.55))
+                    .foregroundStyle(on ? Color.primary : Color.secondary)
                     .frame(maxWidth: .infinity, minHeight: 30)
                     .contentShape(Capsule(style: .continuous))
                     .background {
                         Capsule(style: .continuous)
-                            // Keep a tiny fill when off so the whole capsule stays hit-testable.
-                            .fill(Color.white.opacity(on ? 0.14 : 0.001))
+                            .fill(Color.primary.opacity(on ? 0.12 : 0.001))
                     }
                 }
                 .buttonStyle(.plain)
@@ -156,11 +295,11 @@ struct ShareView: View {
             }
         }
         .padding(3)
-        .background(Capsule(style: .continuous).fill(Color.white.opacity(0.07)))
+        .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.06)))
         .padding(.horizontal, NotchMetrics.contentInset)
     }
 
-    // MARK: - Worldwide chrome
+    // MARK: - Left chrome
 
     private var storageCard: some View {
         let used = cloud.usedBytes
@@ -168,38 +307,33 @@ struct ShareView: View {
         let fraction = pool > 0 ? min(1, Double(used) / Double(pool)) : 0
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text("STORAGE")
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
-                    .foregroundStyle(.tertiary)
+                Text("Storage")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 Text(cloud.usageLine)
                     .font(.system(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.tertiary)
                     .lineLimit(1)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.1))
+                    Capsule().fill(Color.primary.opacity(0.1))
                     Capsule()
-                        .fill(Color.white.opacity(0.85))
+                        .fill(Color.accentColor)
                         .frame(width: max(fraction > 0 ? 6 : 0, geo.size.width * fraction))
                 }
             }
-            .frame(height: 4)
+            .frame(height: 3)
             if !LicenseCenter.isLicensed {
-                Text("License unlocks 2 GB worldwide storage.")
-                    .font(.system(size: 10))
+                Text("A license unlocks 2 GB of worldwide storage.")
+                    .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.06))
-        )
-        .padding(.horizontal, NotchMetrics.contentInset)
+        .background { shareCardBackground(radius: 12) }
     }
 
     private var optionsCard: some View {
@@ -207,17 +341,23 @@ struct ShareView: View {
             HStack(spacing: 10) {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(highlightPassword ? Color.accentColor : Color.secondary)
                     .frame(width: 16)
                 Group {
                     if showPassword {
-                        TextField("Password for link (min 4)", text: $password)
+                        TextField("Password", text: $password)
                     } else {
-                        SecureField("Password for link (min 4)", text: $password)
+                        SecureField("Password", text: $password)
                     }
                 }
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
+                if passwordReady {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .transition(.scale.combined(with: .opacity))
+                }
                 Button {
                     showPassword.toggle()
                 } label: {
@@ -231,10 +371,17 @@ struct ShareView: View {
                 .help(showPassword ? "Hide password" : "Show password")
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.top, 10)
+            .padding(.bottom, 4)
+
+            // Apple-style caption under the field — explains why, not a raw rule.
+            passwordCaption
+                .padding(.leading, 38)
+                .padding(.trailing, 12)
+                .padding(.bottom, 10)
 
             Rectangle()
-                .fill(Color.white.opacity(0.06))
+                .fill(Color.primary.opacity(0.06))
                 .frame(height: 1)
                 .padding(.leading, 38)
 
@@ -243,18 +390,56 @@ struct ShareView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 16)
-                TextField("Emails to notify (optional)", text: $emails)
+                TextField("Emails (optional)", text: $emails)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
         }
-        .background(
+        .background {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.06))
-        )
-        .padding(.horizontal, NotchMetrics.contentInset)
+                .fill(Color.primary.opacity(0.06))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
+                            highlightPassword ? Color.accentColor.opacity(0.45) : Color.clear,
+                            lineWidth: 1
+                        )
+                )
+        }
+        .animation(.easeOut(duration: 0.2), value: highlightPassword)
+        .animation(.easeOut(duration: 0.15), value: passwordReady)
+        .animation(.easeOut(duration: 0.15), value: password.count)
+    }
+
+    /// Footnote under Password — caption hierarchy like Apple Settings / forms.
+    private var passwordCaption: some View {
+        let count = password.count
+        return Group {
+            if passwordReady {
+                Text("Recipients will need this password to open the link.")
+                    .foregroundStyle(.tertiary)
+            } else if highlightPassword {
+                Text("Enter \(max(0, 4 - count)) more character\(4 - count == 1 ? "" : "s") to send.")
+                    .foregroundStyle(Color.accentColor)
+            } else if count > 0 {
+                Text("\(count) of 4 characters")
+                    .foregroundStyle(.tertiary)
+                    .monospacedDigit()
+            } else {
+                Text("Recipients use this password to open the link.")
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .font(.system(size: 11))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func shareCardBackground(radius: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Color.primary.opacity(0.06))
     }
 
     // MARK: - Empty / rows
@@ -277,17 +462,11 @@ struct ShareView: View {
                     Text(dropTargeted ? "Drop to add" : "Drop files to share")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.primary)
-                    Text(
-                        mode == .worldwide
-                            ? (LicenseCenter.isLicensed
-                                ? "Links work worldwide. Optional password and email notify below."
-                                : "Free worldwide Share is \(CloudShare.formatBytes(LicenseCenter.freeSharePoolBytes)); a license unlocks 2 GB.")
-                            : "Create a Wi‑Fi link for devices on your network."
-                    )
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 12)
+                    Text("Create a Wi‑Fi link for devices on your network.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
                 }
                 .padding(.vertical, 18)
             }
@@ -301,53 +480,65 @@ struct ShareView: View {
         .contentShape(Rectangle())
     }
 
-    private func sectionLabel(_ text: String) -> some View {
-        Text(text.uppercased())
-            .font(.system(size: 10, weight: .semibold))
-            .tracking(0.8)
-            .foregroundStyle(.tertiary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 6)
-            .padding(.bottom, 2)
-    }
-
-    private func trayShareRow(_ item: TrayFile) -> some View {
+    private func trayShareRow(_ item: TrayFile, compact: Bool) -> some View {
         let hasCloud = mode == .worldwide && !cloud.links(forTrayItem: item).isEmpty
-        let canSend = !(cloud.busy || (mode == .worldwide && password.count < 4))
-        return HStack(spacing: 12) {
+        let needsPassword = mode == .worldwide && !passwordReady
+        let canSend = !(cloud.busy || needsPassword)
+        let thumb: CGFloat = compact ? 30 : 36
+        let status: String = {
+            if hasCloud { return "Shared worldwide" }
+            if needsPassword { return "Add a password to send" }
+            return "Ready to send"
+        }()
+        return HStack(spacing: compact ? 8 : 12) {
             Image(nsImage: tray.preview(for: item))
                 .resizable()
                 .aspectRatio(contentMode: .fill)
-                .frame(width: 36, height: 36)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .frame(width: thumb, height: thumb)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.displayName)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: compact ? 12 : 13, weight: .medium))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(hasCloud ? "Shared worldwide" : "Ready to share")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                Text(status)
+                    .font(.system(size: 11))
+                    .foregroundStyle(needsPassword && !hasCloud ? Color.accentColor : Color.secondary)
             }
             Spacer(minLength: 4)
             Button {
                 Task { await share(item) }
             } label: {
-                Text(mode == .worldwide ? "Send" : "Link")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(canSend ? Color.primary : Color.secondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(Capsule(style: .continuous).fill(Color.white.opacity(canSend ? 0.14 : 0.06)))
+                Group {
+                    if needsPassword && !hasCloud {
+                        Label("Send", systemImage: "lock.fill")
+                    } else {
+                        Text(mode == .worldwide ? "Send" : "Link")
+                    }
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(canSend ? Color.white : Color.secondary)
+                .padding(.horizontal, compact ? 10 : 12)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(canSend ? Color.accentColor : Color.primary.opacity(0.08))
+                )
             }
             .buttonStyle(.plain)
             .disabled(!canSend)
+            .help(
+                needsPassword
+                    ? "Enter a password of at least 4 characters on the left"
+                    : (mode == .worldwide ? "Send worldwide link" : "Create Wi‑Fi link")
+            )
             Button {
                 Task { await deleteTrayItem(item) }
             } label: {
                 Image(systemName: "trash")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24, height: 24)
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -358,12 +549,12 @@ struct ShareView: View {
                     : "Remove from tray"
             )
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.05))
-        )
+        .padding(.horizontal, compact ? 8 : 10)
+        .padding(.vertical, compact ? 6 : 8)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(0.05))
+        }
         .contextMenu {
             Button(mode == .worldwide ? "Send" : "Link") {
                 Task { await share(item) }
@@ -376,20 +567,34 @@ struct ShareView: View {
     }
 
     private func cloudLinkRow(_ link: CloudShareResult) -> some View {
-        HStack(spacing: 10) {
+        let expires = link.expiresAt > Date()
+            ? link.expiresAt.formatted(date: .abbreviated, time: .omitted)
+            : "Expired"
+        let title = Self.cleanShareFileName(link.fileName)
+        return HStack(spacing: 8) {
             Image(systemName: "link")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
-                .frame(width: 18)
+                .frame(width: 16)
             VStack(alignment: .leading, spacing: 2) {
-                Text(link.fileName)
+                Text(title)
                     .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                 Text(copiedID == link.id ? "Copied" : link.url.absoluteString)
                     .font(.system(size: 10).monospaced())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                HStack(spacing: 4) {
+                    if link.size > 0 {
+                        Text(CloudShare.formatBytes(link.size))
+                    }
+                    Text("·")
+                    Text(expires)
+                }
+                .font(.system(size: 10))
+                .foregroundStyle(.tertiary)
             }
             Spacer(minLength: 4)
             capsuleButton(copiedID == link.id ? "Copied" : "Copy") {
@@ -402,20 +607,20 @@ struct ShareView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 22, height: 22)
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 20, height: 20)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Delete link and remove the file from cloud storage")
             .disabled(cloud.busy)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.05))
-        )
+        .padding(.horizontal, 8)
+        .padding(.vertical, 7)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(0.05))
+        }
         .contextMenu {
             Button("Copy link") {
                 cloud.copy(link)
@@ -425,6 +630,14 @@ struct ShareView: View {
                 Task { await cloud.delete(link) }
             }
         }
+    }
+
+    /// Strip a leading UUID- prefix some uploads bake into the stored name.
+    private static func cleanShareFileName(_ name: String) -> String {
+        let pattern = #"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}-"#
+        guard let range = name.range(of: pattern, options: .regularExpression) else { return name }
+        let cleaned = String(name[range.upperBound...])
+        return cleaned.isEmpty ? name : cleaned
     }
 
     private func activeLinkRow(_ link: LocalHub.ShareLink) -> some View {
@@ -472,9 +685,9 @@ struct ShareView: View {
             Text(title)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.primary)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Capsule(style: .continuous).fill(Color.white.opacity(0.12)))
+                .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.1)))
         }
         .buttonStyle(.plain)
     }

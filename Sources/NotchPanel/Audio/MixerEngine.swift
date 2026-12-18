@@ -40,10 +40,18 @@ final class MixerEngine: ObservableObject {
 
     private let store = LevelStore()
     private let audioQueue = DispatchQueue(label: "app.notchpanel.audio-control")
+    /// Process discovery hits CoreAudio; keep it off the main thread so TCC / permission
+    /// flips cannot beachball the shelf.
+    private let discoveryQueue = DispatchQueue(label: "app.notchpanel.audio-discovery", qos: .userInitiated)
     private var sessions: [String: TapSession] = [:]
     private var pending: Set<String> = []
     private var generations: [String: Int] = [:]
     private var lastAudible: [String: Date] = [:]
+    /// After a tap create fails (often permission), wait before retrying that app.
+    private var tapFailUntil: [String: Date] = [:]
+    /// Brief global pause so permission flips do not stampede CreateProcessTap.
+    private var tapCooldownUntil: Date?
+    private var discoveryBusy = false
     private var dragging: Set<String> = []
     private var draggingSystem = false
     private var acceptLoginToggle = false
@@ -53,6 +61,7 @@ final class MixerEngine: ObservableObject {
     private var volumeListenerDevice: AudioDeviceID = 0
     private var storedDeviceBlock: AudioObjectPropertyListenerBlock?
     private var storedVolumeBlock: AudioObjectPropertyListenerBlock?
+    private var becomeActiveObserver: NSObjectProtocol?
 
     func start() {
         launchesAtLogin = LaunchAtLogin.isEnabled
@@ -68,6 +77,24 @@ final class MixerEngine: ObservableObject {
         // Let the system coalesce this wakeup with others.
         refreshTimer?.tolerance = 0.5
         updateMeterTimer()
+
+        becomeActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleAppBecameActive() }
+        }
+    }
+
+    /// Returning from System Settings after toggling audio permission: clear backoff,
+    /// wait a beat for TCC to settle, then rediscover — never block the UI thread.
+    private func handleAppBecameActive() {
+        tapFailUntil.removeAll()
+        tapCooldownUntil = Date().addingTimeInterval(0.75)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            self?.refreshApps(force: true)
+        }
     }
 
     /// Level meters only draw in the open shelf, so the 12 Hz timer runs only then.
@@ -90,13 +117,19 @@ final class MixerEngine: ObservableObject {
         refreshTimer?.invalidate()
         meterTimer?.invalidate()
         meterTimer = nil
+        if let becomeActiveObserver {
+            NotificationCenter.default.removeObserver(becomeActiveObserver)
+            self.becomeActiveObserver = nil
+        }
         removeListeners()
-        let running = sessions
+        let taps = sessions.values.map(\.tap)
         sessions.removeAll()
-        let queue = audioQueue
-        queue.sync {
-            for session in running.values {
-                session.tap.stop()
+        pending.removeAll()
+        // Never sync from the main actor — CreateProcessTap / Destroy can block for
+        // seconds during privacy prompts and would beachball the cursor.
+        audioQueue.async {
+            for tap in taps {
+                tap.stop()
             }
         }
     }
@@ -184,10 +217,12 @@ final class MixerEngine: ObservableObject {
     }
 
     func openPrivacySettings() {
+        // Prefer System Audio Recording Only — that is what process taps need on modern macOS.
         let urls = [
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_SystemAudioRecording",
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_SystemAudioRecording",
             "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AudioCapture",
             "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture",
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_SystemAudioRecording",
             "x-apple.systempreferences:com.apple.preference.security",
         ]
         for text in urls {
@@ -227,8 +262,20 @@ final class MixerEngine: ObservableObject {
         }
     }
 
-    private func refreshApps() {
-        let discovered = ProcessCatalog.snapshot()
+    private func refreshApps(force: Bool = false) {
+        if discoveryBusy, !force { return }
+        discoveryBusy = true
+        discoveryQueue.async { [weak self] in
+            let discovered = ProcessCatalog.snapshot()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.discoveryBusy = false
+                self.applyDiscovered(discovered)
+            }
+        }
+    }
+
+    private func applyDiscovered(_ discovered: [DiscoveredApp]) {
         let now = Date()
         var seen = Set<String>()
         var next: [AudioApp] = []
@@ -316,6 +363,9 @@ final class MixerEngine: ObservableObject {
         guard let device = OutputDevice.current() else { return }
         if device.name != outputName { outputName = device.name }
 
+        let now = Date()
+        let cooling = tapCooldownUntil.map { $0 > now } ?? false
+
         var wanted = Set<String>()
         for app in apps {
             let wants = wantsTap(app)
@@ -329,7 +379,12 @@ final class MixerEngine: ObservableObject {
                 continue
             }
             if pending.contains(app.id) { continue }
+            if cooling { continue }
+            if let until = tapFailUntil[app.id], until > now { continue }
             beginTap(app, device: device, gain: gain)
+            // Only start one new tap per reconcile pass — CreateProcessTap is heavy
+            // and can stall while System Audio Recording permission settles.
+            break
         }
 
         for id in Array(sessions.keys) where !wanted.contains(id) {
@@ -375,6 +430,7 @@ final class MixerEngine: ObservableObject {
                     let session = TapSession(tap: tap, processIDs: processIDs, deviceUID: device.uid)
                     session.tap.setGain(current.isMuted ? 0 : current.volume)
                     self.sessions[id] = session
+                    self.tapFailUntil[id] = nil
                     self.captureWarning = nil
                     NotchInboxStore.shared.noteCaptureWarning(nil)
                 }
@@ -383,6 +439,9 @@ final class MixerEngine: ObservableObject {
                     guard let self else { return }
                     self.pending.remove(id)
                     guard self.generations[id] == generation else { return }
+                    // Back off so a denied / mid-prompt create does not spin every second.
+                    self.tapFailUntil[id] = Date().addingTimeInterval(12)
+                    self.tapCooldownUntil = Date().addingTimeInterval(2)
                     let message = "\(error.localizedDescription) Allow NotchPanel under System Settings → Privacy & Security → Screen & System Audio Recording → System Audio Recording Only."
                     self.captureWarning = message
                     NotchInboxStore.shared.noteCaptureWarning(message)
